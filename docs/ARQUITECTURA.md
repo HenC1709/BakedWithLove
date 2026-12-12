@@ -16,11 +16,12 @@ npm.cmd ci
 npm.cmd run dev
 ```
 
-Abrir [la muestra](http://127.0.0.1:5173/). Comparar [salud directa](http://127.0.0.1:5080/api/health) y [salud por Vite](http://127.0.0.1:5173/api/health). Ambas deben devolver HTTP 200 y `{"status":"ok"}`. Detener cada proceso con Ctrl+C. Repetir npm ci en una instalación nueva o si cambia el lockfile.
+Abrir [Inicio](http://127.0.0.1:5173/). Comparar [salud directa](http://127.0.0.1:5080/api/health) y [salud por Vite](http://127.0.0.1:5173/api/health). Ambas deben devolver HTTP 200 y `{"status":"ok"}`. Detener cada proceso con Ctrl+C. Repetir npm ci en una instalación nueva o si cambia el lockfile.
 
 ## Flujo y límites
 
-- Vite sirve index.html. main.tsx monta App en modo estricto. La muestra estática funciona sin API. El navegador solo solicita recursos locales.
+- Vite sirve index.html. main.tsx monta App en modo estricto. Inicio funciona sin API. El navegador solo solicita recursos locales.
+- App compone SiteHeader, main con Introduction y SiteFooter. Los tres componentes viven en Frontend/src/components. La navegación usa anclas HTML y destinos con tabIndex negativo para aceptar el foco sin agregar paradas a Tab. La marca apunta a #inicio, el salto a #contenido y el retorno a #cabecera.
 - Vite reenvía /api a Kestrel en desarrollo. Esto permite probar el contrato desde el mismo origen sin abrir CORS. Reservar 5173 y 5080 en la máquina. El proxy de producción queda pendiente.
 - Program.cs expone una comprobación del proceso con Minimal API. El SDK Web incluye ASP.NET Core. Aún no hay persistencia ni datos comerciales.
 - React y React DOM renderizan TSX. El plugin de React integra la recarga en desarrollo. TypeScript y los tipos de React verifican el código. ESLint, @eslint/js y typescript-eslint aplican reglas recomendadas. Fontsource sirve Nunito latina sin contactar a Google. El lockfile fija el árbol instalado.

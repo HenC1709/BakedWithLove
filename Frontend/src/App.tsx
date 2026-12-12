@@ -1,12 +1,15 @@
-/** Permite revisar la tipografía sin depender de datos del catálogo. */
+import { Introduction } from './components/Introduction'
+import { SiteFooter } from './components/SiteFooter'
+import { SiteHeader } from './components/SiteHeader'
+
 export function App() {
   return (
-    <div className="proof">
-      <header>Café-restaurante</header>
-      <main>
-        <h1>BakedWith<span>Love</span></h1>
+    <div className="site">
+      <SiteHeader />
+      <main id="contenido" tabIndex={-1}>
+        <Introduction />
       </main>
-      <footer>Muestra tipográfica provisional</footer>
+      <SiteFooter />
     </div>
   )
 }
