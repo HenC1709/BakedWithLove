@@ -1,0 +1,76 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 1rem/1.5 var(--font);
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 4px;
+}
+
+:where(a[href], button, summary, select, label[for], input:is([type=checkbox], [type=radio])) {
+  cursor: pointer;
+}
+
+:disabled {
+  cursor: not-allowed;
+}
+
+.proof {
+  width: min(var(--measure), 100% - 2 * var(--margin));
+  min-height: 100svh;
+  margin-inline: auto;
+  padding-block: clamp(1.5rem, 6svh, 4rem);
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: calc(4 * var(--unit));
+  overflow-wrap: anywhere;
+}
+
+.proof header {
+  padding-bottom: calc(2 * var(--unit));
+  border-bottom: 1px solid;
+  font-weight: 600;
+}
+
+.proof footer {
+  padding-top: calc(2 * var(--unit));
+  border-top: 1px solid;
+  text-align: right;
+  font-style: italic;
+}
+
+.proof main {
+  align-self: center;
+  text-align: center;
+}
+
+.proof h1 {
+  margin: 0;
+  font-size: var(--title);
+  font-weight: 400;
+  line-height: 1.1;
+  letter-spacing: -0.055em;
+}
+
+.proof h1 span {
+  color: var(--accent);
+  font-style: italic;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .proof h1 {
+    animation: reveal var(--duration) ease-out;
+  }
+}
+
+@keyframes reveal {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}

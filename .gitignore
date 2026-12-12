@@ -1,0 +1,7 @@
+Frontend/node_modules/
+Frontend/dist/
+Backend/bin/
+Backend/obj/
+.taste-skill/
+.env
+.env.local

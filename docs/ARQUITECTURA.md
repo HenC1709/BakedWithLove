@@ -1,0 +1,46 @@
+# Arranque local en Windows
+
+Entorno comprobado con Node 26.13.1, npm 11.20.0 y SDK .NET 10.0.404. Abrir dos terminales PowerShell en la raíz de Delivery.
+
+## Terminal 1 · API
+
+```powershell
+dotnet run --project .\Backend --no-launch-profile --urls http://127.0.0.1:5080
+```
+
+## Terminal 2 · React
+
+```powershell
+Set-Location .\Frontend
+npm.cmd ci
+npm.cmd run dev
+```
+
+Abrir [la muestra](http://127.0.0.1:5173/). Comparar [salud directa](http://127.0.0.1:5080/api/health) y [salud por Vite](http://127.0.0.1:5173/api/health). Ambas deben devolver HTTP 200 y `{"status":"ok"}`. Detener cada proceso con Ctrl+C. Repetir npm ci en una instalación nueva o si cambia el lockfile.
+
+## Flujo y límites
+
+- Vite sirve index.html. main.tsx monta App en modo estricto. La muestra estática funciona sin API. El navegador solo solicita recursos locales.
+- Vite reenvía /api a Kestrel en desarrollo. Esto permite probar el contrato desde el mismo origen sin abrir CORS. Reservar 5173 y 5080 en la máquina. El proxy de producción queda pendiente.
+- Program.cs expone una comprobación del proceso con Minimal API. El SDK Web incluye ASP.NET Core. Aún no hay persistencia ni datos comerciales.
+- React y React DOM renderizan TSX. El plugin de React integra la recarga en desarrollo. TypeScript y los tipos de React verifican el código. ESLint, @eslint/js y typescript-eslint aplican reglas recomendadas. Fontsource sirve Nunito latina sin contactar a Google. El lockfile fija el árbol instalado.
+- tokens.css concentra los valores de [diseño](DESIGN.md). base.css aplica composición, foco y movimiento. No hay bibliotecas de animación, cookies, almacenamiento web ni seguimiento.
+
+## Controles desde la raíz
+
+```powershell
+npm.cmd --prefix Frontend run lint
+npm.cmd --prefix Frontend run build
+dotnet build Backend -c Release
+```
+
+Para probar el proxy con los servidores activos, ejecutar en otra terminal.
+
+```powershell
+foreach ($port in 5080, 5173) {
+    $r = Invoke-WebRequest "http://127.0.0.1:$port/api/health" -UseBasicParsing
+    if ($r.StatusCode -ne 200 -or ($r.Content | ConvertFrom-Json).status -ne 'ok') {
+        throw "Falló la comprobación en $port"
+    }
+}
+```

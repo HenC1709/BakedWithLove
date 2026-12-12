@@ -1,0 +1,32 @@
+@font-face {
+  font-family: Nunito;
+  src: url('@fontsource-variable/nunito/files/nunito-latin-wght-normal.woff2') format('woff2');
+  font-weight: 200 1000;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Nunito;
+  src: url('@fontsource-variable/nunito/files/nunito-latin-wght-italic.woff2') format('woff2');
+  font-style: italic;
+  font-weight: 200 1000;
+  font-display: swap;
+}
+
+:root {
+  --paper: #f8f5ef;
+  --ink: #1f1b18;
+  --accent: #b8381f;
+  --font: Nunito, system-ui, sans-serif;
+  --unit: 0.5rem;
+  --margin: clamp(1rem, 8vw, 7.5rem);
+  --measure: 75rem;
+  --title: clamp(2rem, 11vw, 10rem);
+  --duration: 200ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration: 0ms;
+  }
+}
