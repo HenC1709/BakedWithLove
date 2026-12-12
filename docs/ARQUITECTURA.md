@@ -27,6 +27,10 @@ Abrir [Inicio](http://127.0.0.1:5173/). Comparar [salud directa](http://127.0.0.
 - React y React DOM renderizan TSX. El plugin de React integra la recarga en desarrollo. TypeScript y los tipos de React verifican el código. ESLint, @eslint/js y typescript-eslint aplican reglas recomendadas. Fontsource sirve Nunito latina sin contactar a Google. El lockfile fija el árbol instalado.
 - tokens.css concentra los valores de [diseño](DESIGN.md). base.css aplica composición, foco y movimiento. No hay bibliotecas de animación, cookies, almacenamiento web ni seguimiento.
 
+## Pruebas en navegador
+
+La [suite de Inicio](../Frontend/tests/inicio.spec.ts) usa @playwright/test como dependencia de desarrollo. Ejecuta el build de producción con Vite Preview en el puerto 4173. Playwright inicia y detiene el servidor. El cliente compilado no incluye el navegador ni el código de pruebas. Consultar el [README](../README.md#pruebas-locales) para instalar Chromium y ejecutar las mismas comprobaciones en Windows.
+
 ## Controles desde la raíz
 
 ```powershell

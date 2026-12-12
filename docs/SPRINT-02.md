@@ -1,6 +1,6 @@
 # Sprint 2 · Estructura pública e integración continua
 
-[La CI local está validada](#tarea-1--integración-continua) y falta la comprobación remota. Los requisitos comerciales y el mapa de navegación están definidos. Las tareas 4, 5 y 6 están implementadas y verificadas localmente. Las tareas 7 y 8 siguen pendientes. Se conserva el [sistema visual](DESIGN.md) y la secuencia del [roadmap](ROADMAP.md).
+Cierre local del Sprint 2. Tareas 2 a 9 completadas en su alcance local. La tarea 1 tiene el [workflow de CI](../.github/workflows/ci.yml) preparado y verificado localmente. Henry hará el PR al inicio del Sprint 3. Siguen pendientes la ejecución remota y la comprobación del bloqueo de integración en main.
 
 | Tarea | Objetivo y alcance | Depende de | Criterio de aceptación |
 |---|---|---|---|
@@ -11,7 +11,8 @@
 | 5. Navegación | Añadir salto al contenido y enlaces acordados. Evitar un menú vacío si solo existe un destino. | 4 | Tab muestra el foco, Enter lleva al contenido y cada enlace alcanza su destino. Si hay menú desplegable, Escape lo cierra y devuelve el foco. |
 | 6. Pie | Incorporar el cierre semántico con información aprobada. Reservar los textos legales para S5. | 5 | Footer legible en móvil y escritorio, sin enlaces ficticios ni datos comerciales supuestos. |
 | 7. Pruebas | Incorporar Playwright para verificar en navegador lo que el compilador no puede comprobar. Integrarlo en el flujo de PR. | 6 | Casos de teclado, enlaces y ancho de documento a 320, 390, 768 y 1440 px. Un fallo devuelve código de salida distinto de cero. |
-| 8. Cierre | Revisar zoom al 200 %, movimiento reducido, contraste y componentes. Aplicar la revisión de refactorización del roadmap. | 7 | Registrar resultados locales y remotos, cambios internos, incidencias y pendientes. Repetir las pruebas afectadas tras cada ajuste. |
+| 8. Revisión técnica | Revisar zoom al 200 %, movimiento reducido, contraste y componentes. Aplicar la revisión de refactorización del roadmap. | 7 | Registrar resultados locales y remotos, cambios internos, incidencias y pendientes. Repetir las pruebas afectadas tras cada ajuste. |
+| 9. README y cierre | Crear `README.md` en la raíz con el propósito, estado del MVP, stack, requisitos, arranque en Windows, pruebas y enlaces a `docs/`. Registrar el cierre en este documento. | 8 | Verificar los comandos y enlaces relativos, distinguir funciones disponibles de las previstas y registrar los resultados y pendientes de cierre. |
 
 La configuración remota de GitHub necesita permisos y autorización. El usuario gestiona ramas, commits y pushes. Mientras falte evidencia remota, la protección de PR seguirá pendiente de verificación.
 
@@ -51,7 +52,7 @@ Quedan fuera del MVP las reservas, pedidos en línea, cuentas de clientes y pago
 | 5. Navegación | Saltar al contenido lleva al main. El nombre de la marca enlaza Inicio. El menú se ampliará al habilitar Nuestra carta. | Tab y Enter trasladaron el foco a cada destino. Clic comprobado en ambos enlaces. |
 | 6. Pie | SiteFooter cierra la página con la marca y Volver arriba. El retorno apunta a la cabecera para acceder otra vez a la navegación. | Tercer enlace probado con teclado y clic. Ningún enlace legal sin destino. |
 
-Tras cada tarea pasaron ESLint, TypeScript y Vite. Se ejecutaron pruebas puntuales en Chrome con Playwright disponible en el entorno, sin agregar dependencias ni modificar la CI. La suite permanente se reserva para T7. Ver [evidencia de navegador](VALIDACION.md#sprint-2--tareas-4-a-6).
+Tras cada tarea pasaron ESLint, TypeScript y Vite. Se ejecutaron pruebas puntuales en Chrome con Playwright disponible en el entorno, sin agregar dependencias ni modificar la CI. La suite permanente se incorporó en T7. Ver [evidencia de navegador](VALIDACION.md#sprint-2--tareas-4-a-6).
 
 ## Tarea 1 · Integración continua
 
@@ -66,7 +67,9 @@ Desde la raíz en PowerShell 7, con Node 26, SDK .NET 10 y el puerto 5080 libre,
 ```powershell
 npm.cmd --prefix Frontend ci &&
     npm.cmd --prefix Frontend run lint &&
-    npm.cmd --prefix Frontend run build
+    npm.cmd --prefix Frontend run build &&
+    npm.cmd --prefix Frontend exec -- playwright install chromium --only-shell &&
+    npm.cmd --prefix Frontend run test:e2e
 ```
 
 ```powershell
@@ -96,3 +99,13 @@ El entorno restringido bloqueó la primera consulta de red. La consulta de lectu
 3. En un PR de prueba, comprobar que un fallo intencional y reversible impide integrar. Registrar el enlace y el motivo de bloqueo. Restaurar el cambio y registrar la ejecución correcta en el último SHA. No hace falta fusionar el PR.
 
 Referencia de GitHub sobre [controles obligatorios y protección de ramas](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches).
+
+## Tareas 7 a 9 · Cierre local
+
+| Tarea | Estado | Evidencia |
+|---|---|---|
+| 7. Pruebas permanentes | Completa | Playwright en Frontend y en la definición de CI. actionlint devolvió 0. Un fallo intencional aislado devolvió 1 y se retiró. |
+| 8. Revisión técnica | Completa | 24 casos correctos después de separar los recorridos de teclado. Zoom al 200 %, contraste y movimiento revisados. [Registro de pruebas](VALIDACION.md#sprint-2--pruebas-permanentes-y-revisión-técnica). |
+| 9. README | Completa | [Guía en la raíz](../README.md) con arranque, pruebas, estructura y enlaces. Instalación limpia con npm ci, compilación de ambas aplicaciones y suite repetida con éxito. Inicio, API y proxy devolvieron HTTP 200. |
+
+Se mantienen los límites de la revisión comercial anterior. El PR, la evidencia de GitHub Actions sobre Ubuntu y la verificación de protección de main quedan para el inicio del Sprint 3 por decisión del usuario. No se ha iniciado el trabajo de la carta por horarios.

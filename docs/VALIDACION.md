@@ -164,3 +164,27 @@ Cada fila se probó desde una carga nueva. Enter se verificó mediante el elemen
 - R-31 PASS. Razones de tipografía, márgenes y visuales documentadas.
 
 Copy y comentarios revisados. Los JSDoc describen límites del contenido, del logotipo y de los documentos legales.
+
+## Sprint 2 · Pruebas permanentes y revisión técnica
+
+### Tarea 7
+
+La [suite de Inicio](../Frontend/tests/inicio.spec.ts) usa @playwright/test 1.66.0 como dependencia de desarrollo. Comprueba foco y geometría en un navegador real. La [configuración](../Frontend/playwright.config.ts) inicia Vite Preview sobre dist en 127.0.0.1:4173 y evita reutilizar un servidor ajeno. Ejecutar el build antes de la suite. El trabajo Frontend de [CI](../.github/workflows/ci.yml) instala Chromium y sus dependencias de Linux y ejecuta las pruebas tras compilar. actionlint 1.7.12 devolvió 0.
+
+Los 12 casos iniciales pasaron. Un control temporal exigió que existiera un ancla inexistente y Playwright devolvió 1, como se esperaba. Se retiró ese caso antes de la ejecución definitiva. Esto demuestra la propagación local del fallo. El bloqueo de un PR sigue sin verificar.
+
+### Tarea 8
+
+Se separaron las pruebas de teclado por enlace para aislar fallos sin recargar la página con parámetros artificiales. La prueba del pie permite desplazamiento vertical. Se añadió movimiento reducido al recorrido permanente. SiteHeader, Introduction y SiteFooter ya tienen responsabilidades separadas y carecen de estado compartido. La revisión no justificó nuevas abstracciones ni cambios en el diseño.
+
+| Verificación | Evidencia |
+|---|---|
+| ESLint, TypeScript y Vite | Correctos antes y después de ajustar las pruebas. Incluyen la configuración y los casos TS. |
+| Chromium | 24 de 24. Seis casos en cada ancho de 320, 390, 768 y 1440 px. Comprueban ancho, tres recorridos de teclado, movimiento reducido y clics. |
+| Zoom de escritorio | Chrome con perfil temporal al 200 %, ventana de 1440 × 900 y área de 712 × 402 píxeles CSS. Documento de 712 px sin desborde horizontal. El pie requiere desplazamiento vertical. Los tres destinos recibieron el foco. |
+| Contraste | Colores calculados en el navegador sobre marfil. Tinta 15,71 a 1, texto de acento 5,33 a 1 y salto al contenido 15,71 a 1. |
+| Movimiento | Con preferencia normal se observó reveal y transición de 200 ms. Con reduce se observó none y 0 s. |
+
+La primera captura reescalada al 200 % recortó la vista. Se verificó el ancho del documento, la posición de los bloques y la captura nativa de Chrome. Node indicó que FORCE_COLOR prevalece sobre NO_COLOR en la terminal. El aviso solo afecta al formato del registro.
+
+No se han probado dispositivos físicos, otros motores ni la ejecución remota en Ubuntu. Los hallazgos del verificador comercial de T4 a T6 siguen documentados para la demo. El usuario hará el PR al iniciar S3.

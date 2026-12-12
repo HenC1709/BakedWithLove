@@ -1,10 +1,10 @@
 # BakedWithLove · Roadmap
 
-El [Sprint 1](SPRINT-01.md) está cerrado. En el [Sprint 2](SPRINT-02.md) se cerraron los requisitos de gestión de la carta. Sigue pendiente verificar la protección remota de main. Los cinco destinos están definidos.
+El [Sprint 1](SPRINT-01.md) está cerrado. El [Sprint 2](SPRINT-02.md) tiene cierre local. Al comienzo del Sprint 3, Henry hará el PR para validar en GitHub los controles de integración y la protección de main.
 
 ## Calidad y entrega desde el Sprint 2
 
-En cada sprint se reserva parte de la última tarea para revisar el código tocado. Si hay duplicación, responsabilidades mezcladas o dependencias innecesarias, cubrir el comportamiento con pruebas y refactorizar en cambios pequeños. Registrar en docs las pruebas antes y después, las incidencias y las decisiones. Si se aplaza una mejora, anotar el riesgo y el sprint de revisión. Si no hace falta refactorizar, dejar constancia del motivo.
+En cada sprint se reserva tiempo antes del cierre para revisar el código tocado. Si hay duplicación, responsabilidades mezcladas o dependencias innecesarias, cubrir el comportamiento con pruebas y refactorizar en cambios pequeños. Registrar en docs las pruebas antes y después, las incidencias y las decisiones. Si se aplaza una mejora, anotar el riesgo y el sprint de revisión. Si no hace falta refactorizar, dejar constancia del motivo.
 
 | Desde | Herramienta | Comprobación automática en cada PR |
 |---|---|---|
@@ -45,7 +45,8 @@ Se aplazan campañas programadas, importación desde Excel y delegación. El MVP
 5. Implementar navegación accesible y salto al contenido.
 6. Preparar el pie de página sin enlaces vacíos.
 7. Automatizar el recorrido con Playwright e integrarlo en CI.
-8. Revisar accesibilidad, refactorizar lo necesario y documentar el cierre.
+8. Revisar accesibilidad, refactorizar lo necesario y registrar los resultados.
+9. Crear y verificar el `README.md` en la raíz del proyecto y documentar el cierre del sprint.
 
 ## Sprint 3 · Carta por horarios
 
