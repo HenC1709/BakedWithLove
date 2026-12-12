@@ -1,6 +1,6 @@
 # BakedWithLove · Roadmap
 
-El [Sprint 1](SPRINT-01.md) está cerrado. El [Sprint 2](SPRINT-02.md) tiene cierre local. Al comienzo del Sprint 3, Henry hará el PR para validar en GitHub los controles de integración y la protección de main.
+El [Sprint 1](SPRINT-01.md) está cerrado. El [Sprint 2](SPRINT-02.md) se integró mediante el [PR 1](https://github.com/HenC1709/BakedWithLove/pull/1) con CI correcta. Falta comprobar el bloqueo ante fallos en main. En el [Sprint 3](SPRINT-03.md) se completaron las tareas 1 a 7. La maqueta de tarjetas se adelantó por la referencia de diseño. Queda la revisión e integración de pruebas de T8.
 
 ## Calidad y entrega desde el Sprint 2
 
@@ -50,19 +50,19 @@ Se aplazan campañas programadas, importación desde Excel y delegación. El MVP
 
 ## Sprint 3 · Carta por horarios
 
-1. Confirmar zona horaria.
-2. Aclarar si el almuerzo continúa después de las 12 y desde cuándo empieza la tarde.
-3. Definir franjas y solapamientos.
-4. Modelar cinco categorías y múltiples franjas por producto sin duplicar fichas.
-5. Preparar selector manual.
-6. Mostrar desayunos y postres de mañana.
-7. Distinguir almuerzos gourmet de postres y bebidas de tarde.
-8. Probar límites y franjas vacías.
+1. Resolver fecha y hora del establecimiento en America/Bogota.
+2. Configurar el horario semanal y las excepciones por fecha.
+3. Calcular la franja activa sin huecos ni solapamientos.
+4. Modelar cinco categorías y las 13 fichas preliminares con 34 asignaciones de franja.
+5. Activar Nuestra carta y permitir selección automática, manual y vista completa.
+6. Presentar la mañana respetando la apertura del domingo.
+7. Presentar mediodía y tarde sin ocultar la carta al cerrar.
+8. Probar límites, excepciones y franjas vacías con Vitest y Playwright, integrar en CI y documentar.
 
 ## Sprint 4 · Productos y galería
 
 1. Acordar proporciones finales.
-2. Maquetar la cuadrícula con etiqueta textual Agotado y excluir productos retirados.
+2. Revisar la cuadrícula de S3, verificar Agotado con datos de prueba y excluir productos retirados.
 3. Maquetar galería.
 4. Implementar Skeleton Screens en ambas con la misma caja que la imagen final.
 5. Simular carga sin fotos reales y etiquetar muestras.
@@ -121,7 +121,7 @@ Se aplazan campañas programadas, importación desde Excel y delegación. El MVP
 3. Integrar acceso privado y cierre de sesión.
 4. Crear la edición tabular de productos y precios.
 5. Implementar selección múltiple y reactivación manual desde móvil.
-6. Incorporar alta, retiro y recuperación de fichas.
+6. Incorporar alta, retiro, recuperación y edición de las franjas asignadas a cada producto.
 7. Integrar revisión, publicación e historial.
 8. Probar cambios simultáneos desde computador y teléfono con Playwright.
 

@@ -1,6 +1,6 @@
 # Sprint 2 · Estructura pública e integración continua
 
-Cierre local del Sprint 2. Tareas 2 a 9 completadas en su alcance local. La tarea 1 tiene el [workflow de CI](../.github/workflows/ci.yml) preparado y verificado localmente. Henry hará el PR al inicio del Sprint 3. Siguen pendientes la ejecución remota y la comprobación del bloqueo de integración en main.
+Cierre local del Sprint 2. Tareas 2 a 9 completadas en su alcance local. La tarea 1 tiene el [workflow de CI](../.github/workflows/ci.yml) preparado y verificado localmente. Actualización al inicio de S3. El [PR 1](https://github.com/HenC1709/BakedWithLove/pull/1) se fusionó en 65132f2. GitHub Actions confirmó Frontend y Backend correctos para e8cc113, incluidos Playwright y GET /api/health. Sigue pendiente verificar el bloqueo ante fallos en main.
 
 | Tarea | Objetivo y alcance | Depende de | Criterio de aceptación |
 |---|---|---|---|
@@ -40,7 +40,7 @@ Daniel indicó los cinco destinos y su orden. Proponemos una sola página con en
 - En T5, si solo existe Inicio, usar el nombre de la marca para volver a la presentación. Evitar duplicar Inicio en un menú de un solo elemento. Al incorporar el segundo destino, mostrar el menú en el orden acordado, igual en móvil y escritorio.
 - En T6 preparar el pie. En S5 incorporar Política de Privacidad, Política de Cookies y Términos y Condiciones cuando cada documento tenga destino propio. Mantenerlos fuera de la navegación principal.
 - En T7 comprobar que cada ancla visible apunta a un único elemento, el salto mueve el foco al contenido y el orden de teclado coincide con el visual. Repetir al habilitar cada sección.
-- La demo puede identificar contenido provisional. En la web pública se omiten destinos vacíos. No deducir horarios de apertura de las franjas de la carta. Faltan dirección, horario por día y medios públicos de contacto.
+- La demo puede identificar contenido provisional. En la web pública se omiten destinos vacíos. No deducir horarios de apertura de las franjas de la carta. Daniel confirmó el [horario semanal](SPRINT-03.md) al preparar S3. Faltan dirección y medios públicos de contacto.
 
 Quedan fuera del MVP las reservas, pedidos en línea, cuentas de clientes y pagos electrónicos.
 
@@ -92,9 +92,9 @@ La [prueba HTTP](../scripts/Test-ApiHealth.ps1) arranca la API compilada, espera
 
 El entorno restringido bloqueó la primera consulta de red. La consulta de lectura funcionó con acceso autorizado. Las comprobaciones locales se hicieron en Windows. Falta validar el ejecutor Ubuntu de GitHub.
 
-### Evidencia pendiente para cerrar la tarea
+### Comprobación remota
 
-1. Tras publicar el workflow en un PR a main, registrar su URL, el SHA y la ejecución de ambos trabajos en GitHub Actions.
+1. Ejecución correcta verificada en el PR 1, según el registro al inicio de este documento.
 2. Con autorización, configurar en [las reglas de rama](https://github.com/HenC1709/BakedWithLove/settings/branches) una regla para main que exija PR y los controles Frontend y Backend de GitHub Actions. Revisar si hay excepciones de administrador antes de probar el bloqueo.
 3. En un PR de prueba, comprobar que un fallo intencional y reversible impide integrar. Registrar el enlace y el motivo de bloqueo. Restaurar el cambio y registrar la ejecución correcta en el último SHA. No hace falta fusionar el PR.
 

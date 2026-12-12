@@ -188,3 +188,95 @@ Se separaron las pruebas de teclado por enlace para aislar fallos sin recargar l
 La primera captura reescalada al 200 % recortó la vista. Se verificó el ancho del documento, la posición de los bloques y la captura nativa de Chrome. Node indicó que FORCE_COLOR prevalece sobre NO_COLOR en la terminal. El aviso solo afecta al formato del registro.
 
 No se han probado dispositivos físicos, otros motores ni la ejecución remota en Ubuntu. Los hallazgos del verificador comercial de T4 a T6 siguen documentados para la demo. El usuario hará el PR al iniciar S3.
+
+## Sprint 3 · Tareas 1 y 2
+
+Comprobación puntual de los módulos TypeScript servidos por Vite en Chromium mediante Playwright. Se emularon America/Bogota, America/Los_Angeles, Asia/Tokyo y Europe/Madrid. La suite permanente de reglas con Vitest corresponde a T8.
+
+| Prueba | Resultado |
+|---|---|
+| T1. Seis instantes en cuatro zonas | 24 comprobaciones correctas. Incluyen medianoche de domingo a lunes, cambio de año, apertura de domingo y corte de mediodía. |
+| T2. Semana completa del 13 al 19 de diciembre de 2026 | Los siete horarios coinciden con la tabla comercial en las cuatro zonas. |
+| T2. Cinco excepciones simuladas | Lunes abierto, almuerzo extendido, cambio simultáneo de jornada y cortes, cierre a las 14:00 y cierre total. Todas pasaron en las cuatro zonas. |
+| T2. Vigencia | Al pasar la medianoche colombiana entra la apertura excepcional del lunes y el martes vuelve al horario habitual. Sin excepciones se conserva el viernes normal. |
+| T2. Seis configuraciones inválidas por zona | Se rechazaron horas fuera de rango, jornada invertida, apertura o cierre incompletos y cortes iguales o invertidos. |
+| Regresión | ESLint, TypeScript y Vite correctos. Las 24 pruebas permanentes de Inicio pasaron. Son independientes de las pruebas del reloj. |
+
+Para una comprobación manual, iniciar Vite con npm.cmd run dev desde Frontend y ejecutar en la consola del navegador de desarrollo. Las fechas siguientes son datos de prueba.
+
+```js
+const { getRestaurantTime } = await import('/src/services/restaurant-time.ts')
+const { getBusinessHours } = await import('/src/services/business-hours.ts')
+const monday = new Date('2026-12-14T05:00:00Z')
+const special = { '2026-12-14': { opens: '09:00', closes: '14:00' } }
+console.log(getRestaurantTime(monday))
+console.log(getBusinessHours(monday))
+console.log(getBusinessHours(monday, special))
+console.log(getBusinessHours(new Date('2026-12-15T05:00:00Z'), special))
+```
+
+Se espera el lunes 14 a las 00:00 de Colombia, null sin excepción, jornada excepcional de 09:00 a 14:00 y jornada habitual del martes de 08:00 a 19:00. Las consultas devuelven la configuración del día completo.
+
+## Sprint 3 · Tareas 3 y 4
+
+Pruebas puntuales con módulos cargados mediante Vite. La integración permanente de las reglas en Vitest sigue asignada a T8.
+
+| Control | Resultado |
+|---|---|
+| Franja activa | 20.160 minutos verificados. Siete días habituales y siete escenarios de excepción, con 1.440 minutos por jornada colombiana. |
+| Excepciones simuladas | Lunes abierto, cierre total, cierre a las 14:00, almuerzo ampliado, apertura a las 15:00, cierre a las 11:30 y cambio de inicio del almuerzo. |
+| Reloj controlado de Chromium en Tokio | De 11:29:59 a 11:30 de Colombia pasó de mañana a mediodía. Al simular una pestaña oculta durante cuatro horas y volver, notificó tarde. Tras cancelar la suscripción no hubo más avisos. |
+| Datos | Cinco categorías y 13 identificadores distintos. Comparación exacta de nombres y franjas contra la tabla de Daniel. Mañana 12, mediodía 9, tarde 13, vista completa 13. |
+| Estados simulados | Un agotado publicado aparece en las tres franjas y la vista completa. Conserva su estado tras reasignarlo. Un borrador y un retirado permanecen ocultos. Una consulta vacía devuelve una lista vacía. |
+| Regresión | ESLint, TypeScript y Vite correctos. Pasaron las 24 pruebas existentes de Inicio. |
+
+Con Vite en desarrollo se pueden reproducir los cortes del martes y la distribución en la consola del navegador.
+
+```js
+const { getActiveSlot } = await import('/src/services/menu-schedule.ts')
+const { sharedProducts } = await import('/src/data/shared-products.ts')
+const { productsForSlot } = await import('/src/services/menu-products.ts')
+for (const time of ['07:59', '08:00', '11:30', '15:00', '19:00']) {
+  const slot = getActiveSlot(new Date('2026-12-15T' + time + ':00-05:00'))
+  console.log(time, slot, productsForSlot(sharedProducts, slot).length)
+}
+```
+
+Se esperan los recuentos 13, 12, 9, 13 y 13. Antes de abrir y al cerrar, null permite consultar la selección completa. No hay datos de inventario real ni persistencia en esta etapa.
+
+## Sprint 3 · Tareas 5 a 7
+
+Se utilizó la versión compilada de Vite, con el navegador en zona de Tokio y el reloj de prueba fijado a instantes conocidos en Colombia. ESLint y TypeScript pasaron. La suite permanente de Inicio pasó 28 de 28 casos tras incorporar Nuestra carta al orden de enlaces. Los siguientes ensayos adicionales son puntuales. Queda llevar los escenarios del selector a CI en T8.
+
+| Prueba | Resultado |
+|---|---|
+| Selección abierta | A las 09:00 del martes en Colombia se seleccionó Mañana con seguimiento activo. |
+| Selección cerrada | El lunes se mostró el aviso con Toda la carta seleccionada. |
+| Clics | En cada ancho se recorrieron Toda la carta, Mañana, Mediodía y Tarde. Los recuentos fueron 13, 12, 9 y 13 sin duplicados. El croissant quedó fuera de Mediodía y el frappé fuera de Mañana. |
+| Teclado | Flecha izquierda cambió de Tarde a Mediodía. El radio enfocado mostró un contorno de 3 px. La casilla devolvió la selección a Mañana. |
+| Reloj y tacto | En una pantalla táctil emulada se eligió Tarde a las 11:29:55. La hora cruzó las 11:30 y se conservó Tarde mientras el estado indicó Mediodía. Al tocar Seguir horario volvió Mediodía. Luego cambió a Tarde y finalmente a Toda la carta al cerrar. |
+| Distribución | Una columna a 320 y 390 px, dos a 768 px, tres a 1024 y 1440 px. Sin desborde horizontal. El selector varió menos de un píxel vertical al cambiar de filtro. |
+| Tarjeta aislada | Datos sintéticos en memoria. Agotado y el precio de prueba se mostraron. El contenedor conservó 320 × 240 px antes y después de cargar una imagen de ensayo y ante una imagen inválida. El error mostró Foto no disponible. |
+
+Durante la comprobación inicial de clics, el texto interceptó el puntero al aplicarse la transformación de pulsación. Se corrigió con pointer-events en la etiqueta visual. Se verificó el clic nativo en cada opción. La primera prueba aislada usó una importación incorrecta del módulo React DOM en el navegador de desarrollo. Se corrigió el ensayo y se repitió correctamente.
+
+### Revisión antislop de la carta
+
+- R-02, R-16, R-17, R-18, R-36 y R-38 PASS. El título y los nombres proceden de la referencia y de Daniel. Los contadores se calculan sobre la selección. La maqueta avisa de los datos pendientes y se omiten testimonios, precios ficticios y etiquetas de stock inventadas.
+- R-03, R-25 y R-32 PASS. Cinco anchos sin desborde, tinta y acento del sistema sobre marfil, foco de teclado de 3 px y etiquetas táctiles de al menos 44 px.
+- R-23, R-24 y R-26 PASS. Icono de imagen pendiente según las capturas. La marca llega a #inicio, Nuestra carta a #carta, el salto a #contenido y Volver arriba a #cabecera. Los cuatro radios y la casilla tienen efectos comprobados.
+- R-27 PASS por inspección del estado vacío y prueba de la imagen fallida. La carta local no necesita red. No se ensayó una API comercial.
+- R-33 y R-37 PASS. Componentes y estilos locales de acuerdo con las tres capturas, sin dependencias nuevas.
+- R-39 y R-40 PASS. Grupo de radios nativo, texto de servicio con role=status, movimiento reducido en CSS y dimensiones 4:3. No se midió el CLS de campo.
+- R-04, R-06, R-09, R-14, R-19 y R-31 PASS. El marcador señala fotos pendientes, la etiqueta comunica disponibilidad, la cuadrícula permite comparar productos y las transiciones duran 200 ms. Motivos y composición en DESIGN.md.
+- C-1 a C-5 PASS para la muestra local. Las limitaciones de datos y pruebas físicas se mantienen. R-28 y R-34 no aplican. No hay preguntas frecuentes ni cambio de tema.
+
+No se probó en dispositivos físicos. El análisis de texto sobre index.html sin montaje devolvió cero palabras. La revisión se hizo con el contenido renderizado.
+
+### Verificador de diseño de la carta
+
+design-taste-frontend devolvió `GATE: FAIL 28 (round 2 of 3)`, con cuatro advertencias y cero exenciones. Este resultado es independiente de las pruebas funcionales de Playwright.
+
+La primera ronda detectó un problema de foco. El radio nativo ahora dibuja el fondo y el contorno de foco. En la segunda ronda, overlap-text señaló el radio y su propio texto Mediodía a 390 y 1440 px. La etiqueta se superpone al fondo del control por diseño. Se comprobó su legibilidad en la captura móvil y la selección con ratón y teclado.
+
+Los otros 27 hallazgos corresponden a imágenes, llamadas a la acción, textos, animación, altura y espaciado de secciones, contenedores y líneas divisorias. Se conservaron los marcadores sin fotografías, el título y las divisiones de la referencia. Queda pendiente revisar la composición con contenido definitivo. No se ejecutó una tercera ronda.
