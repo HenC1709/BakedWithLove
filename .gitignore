@@ -1,5 +1,7 @@
 Frontend/node_modules/
 Frontend/dist/
+Frontend/test-results/
+Frontend/playwright-report/
 Backend/bin/
 Backend/obj/
 .taste-skill/

@@ -1,0 +1,81 @@
+# BakedWithLove
+
+Web en desarrollo para consultar la carta de un café-restaurante según el momento del día.
+
+Al cierre local del **Sprint 2**, la página de inicio presenta la oferta de la mañana, el mediodía y la tarde. Incluye cabecera adaptable, salto al contenido por teclado y enlace de regreso a la cabecera. La API expone `GET /api/health`. La presentación funciona aunque la API esté apagada.
+
+La consulta de productos por franja, la galería, la historia, el contacto, las políticas legales y la administración de la carta siguen en el [roadmap](docs/ROADMAP.md). El Sprint 6 prevé una demo visual y el Sprint 12, acceso de pruebas para el cliente.
+
+## Puesta en marcha en Windows
+
+Usa PowerShell 7, Node.js 26 con npm y el SDK de .NET 10. El entorno validado tiene PowerShell 7.6.9, Node 26.13.1, npm 11.20.0 y SDK 10.0.404. La primera instalación necesita acceso a internet.
+
+Abre dos terminales en la raíz del repositorio.
+
+### 1. Frontend
+
+```powershell
+Set-Location .\Frontend
+npm.cmd ci
+npm.cmd run dev
+```
+
+Abre [Inicio](http://127.0.0.1:5173/). En los arranques siguientes puedes omitir `npm.cmd ci` si no cambió el archivo de bloqueo.
+
+### 2. API
+
+```powershell
+dotnet run --project .\Backend --no-launch-profile --urls http://127.0.0.1:5080
+```
+
+Comprueba la [API directa](http://127.0.0.1:5080/api/health) y el [proxy de Vite](http://127.0.0.1:5173/api/health). Ambos deben responder con HTTP 200 y `{"status":"ok"}`.
+
+Detén cada servidor con Ctrl+C antes de ejecutar las comprobaciones.
+
+## Pruebas locales
+
+Desde la raíz, instala las dependencias con `npm.cmd --prefix Frontend ci` si todavía no lo hiciste.
+
+### Interfaz
+
+```powershell
+Set-Location .\Frontend
+npm.cmd run lint
+npm.cmd run build
+npx.cmd playwright install chromium --only-shell
+npm.cmd run test:e2e
+Set-Location ..
+```
+
+Playwright inicia una vista previa del último build en el puerto 4173. Déjalo libre y vuelve a compilar después de modificar la interfaz. Repite la instalación del navegador al actualizar Playwright. La suite prueba anchos de 320, 390, 768 y 1440 px, enlaces, teclado y movimiento reducido.
+
+### Backend
+
+```powershell
+dotnet restore Backend
+dotnet build Backend --configuration Release --no-restore
+pwsh -NoProfile -File ./scripts/Test-ApiHealth.ps1
+```
+
+La prueba inicia su propio proceso en el puerto 5080, valida el estado HTTP y el JSON y lo detiene. Si el puerto está ocupado, añade `-Port 5081` al último comando.
+
+## Estructura y herramientas
+
+| Ruta | Responsabilidad |
+|---|---|
+| [Frontend/src](Frontend/src/) | React 19, TypeScript, estilos CSS y componentes de Inicio. Vite sirve y compila la aplicación. |
+| [Frontend/tests](Frontend/tests/) | Pruebas de extremo a extremo con Playwright y Chromium. |
+| [Backend](Backend/) | Minimal API en C# con ASP.NET Core 10. |
+| [scripts](scripts/) | Comprobación HTTP en PowerShell. |
+| [docs](docs/) | Decisiones, planificación y resultados por sprint. |
+
+El [flujo de GitHub Actions](.github/workflows/ci.yml) define trabajos separados para frontend y backend en PR hacia `main` y grupos de integración. Queda pendiente verificar en GitHub la ejecución y el bloqueo de integración ante fallos.
+
+## Documentación
+
+- [Arquitectura y entorno local](docs/ARQUITECTURA.md)
+- [Sistema de diseño](docs/DESIGN.md)
+- [Requisitos y propuesta para gestionar la carta](docs/GESTION-CARTA.md)
+- [Plan de 16 sprints](docs/ROADMAP.md)
+- [Sprint 1](docs/SPRINT-01.md) y [Sprint 2](docs/SPRINT-02.md)
+- [Validaciones y limitaciones](docs/VALIDACION.md)

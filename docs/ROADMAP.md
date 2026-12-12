@@ -1,6 +1,29 @@
 # BakedWithLove · Roadmap
 
-Solo el [Sprint 1](SPRINT-01.md) está autorizado. Los demás son propuestas. Cada cierre registra en docs las pruebas, incidencias y decisiones. Los datos pendientes se omiten o se identifican como provisionales.
+El [Sprint 1](SPRINT-01.md) está cerrado. El [Sprint 2](SPRINT-02.md) tiene cierre local. Al comienzo del Sprint 3, Henry hará el PR para validar en GitHub los controles de integración y la protección de main.
+
+## Calidad y entrega desde el Sprint 2
+
+En cada sprint se reserva tiempo antes del cierre para revisar el código tocado. Si hay duplicación, responsabilidades mezcladas o dependencias innecesarias, cubrir el comportamiento con pruebas y refactorizar en cambios pequeños. Registrar en docs las pruebas antes y después, las incidencias y las decisiones. Si se aplaza una mejora, anotar el riesgo y el sprint de revisión. Si no hace falta refactorizar, dejar constancia del motivo.
+
+| Desde | Herramienta | Comprobación automática en cada PR |
+|---|---|---|
+| S2 | GitHub Actions | Instalar con npm ci, ejecutar ESLint, compilar TypeScript, Vite y .NET Release, levantar la API y verificar el estado y JSON de /api/health. |
+| S2 | Playwright | Comprobar navegación, salto al contenido, foco y desbordamiento en móvil y escritorio. |
+| S3 | Vitest | Probar selección de franja, límites horarios y ausencia de datos en el cliente. |
+| S4 a S6 | Playwright | Ampliar el recorrido con dimensiones antes y después de la carga, consentimiento, rechazo, recarga, bloqueo de rastreo y demo completa. |
+| S7 a S9 | xUnit y WebApplicationFactory | Probar validación de cambios, permisos de publicación, reglas horarias y respuestas HTTP. Verificar la integración desde Playwright. |
+| S10 en adelante | xUnit y Playwright | Rechazar cambios de contenido inválidos y verificar que una publicación autorizada aparece en la carta. |
+
+Incorporar cada herramienta cuando exista el primer caso que deba cubrir. Mantener manuales la revisión editorial con Daniel, la prueba con lector de pantalla, el zoom y las comprobaciones en dispositivos físicos.
+
+La CI debe informar resultados en cada PR. La protección efectiva requiere configurar esos controles como obligatorios en la rama de destino de GitHub y verificar el bloqueo con un control fallido. Registrar por separado la ejecución local y la evidencia remota. Desde S11, preparar despliegues a pruebas desde una versión validada con aprobación manual. Producción requiere autorización expresa en S16.
+
+## Actualización de la carta
+
+La [evaluación de gestión de la carta](GESTION-CARTA.md) recoge los requisitos de Daniel. Se propone un editor privado responsive. El agotado visible y manual se gestiona por lote sin publicar borradores. El retiro oculta el producto. La edición incluye precios, fotos y horarios especiales.
+
+Se aplazan campañas programadas, importación desde Excel y delegación. El MVP público excluye reservas, pedidos en línea, cuentas de clientes y pagos electrónicos. Los datos pendientes se omiten o se identifican como provisionales.
 
 ## Sprint 1 · Base técnica
 
@@ -13,23 +36,24 @@ Solo el [Sprint 1](SPRINT-01.md) está autorizado. Los demás son propuestas. Ca
 7. Integrar en local y documentar arquitectura.
 8. Validar y cerrar.
 
-## Sprint 2 · Estructura pública
+## Sprint 2 · Estructura pública e integración continua
 
-1. Confirmar jerarquía de información.
-2. Acordar destinos con Daniel.
-3. Diseñar cabecera.
-4. Implementar navegación a destinos existentes.
-5. Añadir salto al contenido.
-6. Preparar pie de página.
-7. Probar teclado y zoom.
-8. Documentar componentes.
+1. Configurar GitHub Actions para los PR y definir controles obligatorios.
+2. Cerrar requisitos de actualización con Daniel y comparar soluciones.
+3. Definir Inicio, Nuestra carta, Galería, Nuestra historia y Contacto en ese orden.
+4. Construir la estructura semántica y la cabecera responsive.
+5. Implementar navegación accesible y salto al contenido.
+6. Preparar el pie de página sin enlaces vacíos.
+7. Automatizar el recorrido con Playwright e integrarlo en CI.
+8. Revisar accesibilidad, refactorizar lo necesario y registrar los resultados.
+9. Crear y verificar el `README.md` en la raíz del proyecto y documentar el cierre del sprint.
 
 ## Sprint 3 · Carta por horarios
 
 1. Confirmar zona horaria.
 2. Aclarar si el almuerzo continúa después de las 12 y desde cuándo empieza la tarde.
 3. Definir franjas y solapamientos.
-4. Modelar categorías.
+4. Modelar cinco categorías y múltiples franjas por producto sin duplicar fichas.
 5. Preparar selector manual.
 6. Mostrar desayunos y postres de mañana.
 7. Distinguir almuerzos gourmet de postres y bebidas de tarde.
@@ -38,7 +62,7 @@ Solo el [Sprint 1](SPRINT-01.md) está autorizado. Los demás son propuestas. Ca
 ## Sprint 4 · Productos y galería
 
 1. Acordar proporciones finales.
-2. Maquetar cuadrícula de productos.
+2. Maquetar la cuadrícula con etiqueta textual Agotado y excluir productos retirados.
 3. Maquetar galería.
 4. Implementar Skeleton Screens en ambas con la misma caja que la imagen final.
 5. Simular carga sin fotos reales y etiquetar muestras.
@@ -46,10 +70,10 @@ Solo el [Sprint 1](SPRINT-01.md) está autorizado. Los demás son propuestas. Ca
 7. Cubrir vacío y error.
 8. Medir CLS durante el reemplazo.
 
-## Sprint 5 · Historia y privacidad
+## Sprint 5 · Historia, contacto y privacidad
 
-1. Preparar trayectoria 2021–2026 solo con hitos confirmados.
-2. Separar visión 2030 de logros.
+1. Preparar Nuestra historia con hitos confirmados de 2021–2026 y una visión 2030 diferenciada.
+2. Preparar Contacto con ubicación, horarios de apertura y canales aprobados por Daniel.
 3. Inventariar tecnologías.
 4. Bloquear seguimiento opcional por defecto.
 5. Crear banner discreto con aceptar y rechazar.
@@ -59,7 +83,7 @@ Solo el [Sprint 1](SPRINT-01.md) está autorizado. Los demás son propuestas. Ca
 
 ## Sprint 6 · HITO · Demo visual funcional
 
-1. Integrar navegación y franjas.
+1. Recorrer los cinco destinos y las franjas. Registrar los que falten por contenido pendiente.
 2. Recorrer carta y galería simuladas.
 3. Revisar historia y visión con huecos declarados.
 4. Comprobar los tres destinos legales.
@@ -68,49 +92,49 @@ Solo el [Sprint 1](SPRINT-01.md) está autorizado. Los demás son propuestas. Ca
 7. Verificar móvil y CLS.
 8. Registrar demo reproducible y pendientes.
 
-## Sprint 7 · Contratos de lectura
+## Sprint 7 · Datos y acceso editorial
 
-1. Inventariar datos aprobados.
-2. Definir DTO de producto.
-3. Especificar franjas.
-4. Definir metadatos de galería.
-5. Definir contenido editorial.
-6. Acordar nulos y errores.
-7. Preparar casos de contrato.
-8. Documentar respuestas.
+1. Inventariar datos aprobados y acordar moneda.
+2. Definir contratos de producto, galería y contenido editorial.
+3. Modelar productos y franjas con relación de muchos a muchos.
+4. Separar disponibilidad, borradores y versiones publicadas.
+5. Modelar horarios habituales y excepciones por fecha.
+6. Preparar persistencia, migraciones y almacenamiento de fotos.
+7. Configurar autenticación privada para Daniel y permisos de edición.
+8. Documentar contratos y probar acceso denegado con xUnit.
 
-## Sprint 8 · API de catálogo
+## Sprint 8 · API de catálogo y publicación
 
-1. Elegir almacenamiento según frecuencia de cambios.
-2. Validar datos de entrada.
-3. Exponer franjas.
-4. Exponer productos.
-5. Filtrar por franja.
-6. Devolver errores consistentes.
-7. Probar límites de horarios.
-8. Verificar contrato.
+1. Exponer la última carta publicada filtrada por franja.
+2. Validar y guardar borradores privados.
+3. Mostrar diferencias y publicar la versión revisada.
+4. Implementar retiro y archivo de fichas.
+5. Cambiar disponibilidad individual y masiva con confirmación y reversión.
+6. Detectar conflictos entre dispositivos y registrar operaciones.
+7. Restaurar versiones editoriales conservando la disponibilidad.
+8. Probar contratos, errores, lotes y persistencia entre días.
 
-## Sprint 9 · Integración de carta
+## Sprint 9 · Carta pública y editor privado
 
-1. Tipar respuestas.
-2. Conectar selector.
-3. Cancelar consultas obsoletas.
-4. Asociar carga a la petición.
-5. Mostrar vacío.
-6. Permitir reintento.
-7. Probar cambios rápidos.
-8. Registrar flujo completo.
+1. Tipar respuestas y conectar el selector de franjas.
+2. Cancelar consultas obsoletas y cubrir carga, vacío, error y reintento.
+3. Integrar acceso privado y cierre de sesión.
+4. Crear la edición tabular de productos y precios.
+5. Implementar selección múltiple y reactivación manual desde móvil.
+6. Incorporar alta, retiro y recuperación de fichas.
+7. Integrar revisión, publicación e historial.
+8. Probar cambios simultáneos desde computador y teléfono con Playwright.
 
 ## Sprint 10 · Contenido aprobado
 
 1. Verificar permisos de fotos.
-2. Preparar tamaños optimizados.
+2. Permitir carga y sustitución de imágenes con validación y optimización.
 3. Redactar alternativas.
 4. Servir galería.
 5. Integrar imágenes con dimensiones explícitas.
-6. Incorporar hitos validados.
-7. Incorporar visión aprobada.
-8. Comprobar imagen fallida y CLS.
+6. Incorporar hitos validados y visión aprobada.
+7. Editar horarios de apertura y servicio con excepciones para festivos.
+8. Comprobar imagen fallida y CLS, y ensayar cambios de precio, altas y retiros.
 
 ## Sprint 11 · Entorno de pruebas
 
@@ -118,20 +142,20 @@ Solo el [Sprint 1](SPRINT-01.md) está autorizado. Los demás son propuestas. Ca
 2. Separar configuración.
 3. Configurar HTTPS.
 4. Restringir acceso.
-5. Desactivar indexación.
-6. Preparar despliegue reproducible.
-7. Ensayar reversión.
-8. Validar acceso denegado.
+5. Desactivar indexación y configurar copia pública estática actualizada tras cada cambio.
+6. Configurar en GitHub Actions el despliegue aprobado a pruebas desde una compilación validada.
+7. Ensayar reversión y recuperación de base y fotos desde respaldo externo.
+8. Validar acceso denegado y simular fallos del editor, API y alojamiento.
 
 ## Sprint 12 · HITO · Acceso de pruebas al cliente
 
 1. Desplegar candidato autorizado.
 2. Verificar URL restringida.
 3. Comprobar versión de API.
-4. Preparar guía de revisión.
-5. Habilitar acceso individual de Daniel.
-6. Coordinar entrega autorizada del acceso.
-7. Confirmar entrada y recorrido desde móvil.
+4. Habilitar acceso individual de Daniel.
+5. Coordinar entrega autorizada del acceso.
+6. Confirmar entrada y recorrido desde móvil.
+7. Ejecutar con Daniel las [pruebas de autonomía](GESTION-CARTA.md#pruebas-de-aceptación) en computador y móvil.
 8. Registrar observaciones y vencimiento.
 
 ## Sprint 13 · Ajustes de cliente
@@ -164,7 +188,7 @@ Solo el [Sprint 1](SPRINT-01.md) está autorizado. Los demás son propuestas. Ca
 4. Confirmar dominio.
 5. Revisar metadatos.
 6. Probar compilación limpia.
-7. Ensayar restauración.
+7. Ensayar restauración de aplicación y carta por separado.
 8. Registrar autorización o bloqueo.
 
 ## Sprint 16 · Entrega del MVP
@@ -176,4 +200,4 @@ Solo el [Sprint 1](SPRINT-01.md) está autorizado. Los demás son propuestas. Ca
 5. Verificar carta en producción.
 6. Probar consentimiento desde sesión limpia.
 7. Revisar errores y decidir continuidad o reversión.
-8. Entregar guía de mantenimiento.
+8. Entregar acceso editorial, guía de publicación y reversión, responsables y registro de versiones.

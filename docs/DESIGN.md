@@ -1,8 +1,10 @@
-# Café-restaurante · Muestra tipográfica provisional
+# Café-restaurante · Sistema visual
 
 Paleta chalk-tomato y Nunito. El fondo claro recuerda al papel de una carta y el rojo tomate destaca la palabra Love. El nombre en texto sustituye al logotipo hasta recibir material aprobado.
 
-Quien consulta la futura carta debe poder distinguir las franjas de un vistazo. En esta muestra solo se comprueba la identidad. Voz breve en español, con el nombre y el tipo de negocio del encargo. Sin precios, fotografías, llamadas a la acción ni horarios supuestos.
+Inicio presenta la oferta de mañana, mediodía y tarde. La segunda línea del título retoma la cursiva de Love para destacar el paso de la mañana a la tarde. Dos filetes separan la presentación de la navegación y el pie. El párrafo se limita a 48ch para facilitar la lectura. No se publican precios, fotografías ni horarios supuestos.
+
+La cabecera pasa de dos extremos a una columna centrada hasta 28rem. El pie permite que el enlace salte de línea cuando falta espacio. Las anclas conservan el foco visible y el salto al contenido aparece al recibirlo.
 
 ## Criterios
 
