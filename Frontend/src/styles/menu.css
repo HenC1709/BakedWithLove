@@ -1,0 +1,166 @@
+.menu {
+  border-top: 1px solid var(--line);
+  padding-block: clamp(2rem, 5vw, 4.5rem);
+}
+
+.menu-heading {
+  text-align: center;
+  text-wrap: balance;
+}
+
+.menu-heading p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.menu-heading p:first-child {
+  color: var(--accent);
+  text-transform: uppercase;
+  font-weight: 700;
+  font-size: 0.875rem;
+}
+
+.menu-heading h2 {
+  font-size: clamp(1.65rem, 3vw, 2.75rem);
+  line-height: 1.15;
+  letter-spacing: -0.035em;
+  margin: 0.625rem 0;
+}
+
+.service {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: center;
+  align-items: center;
+  gap: 1.5rem;
+  margin: 1.25rem auto 0.75rem;
+  max-width: 49rem;
+}
+
+.service p {
+  margin: 0;
+  text-align: center;
+  text-wrap: balance;
+  font-size: 0.9375rem;
+}
+
+.service label {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: var(--unit);
+  min-height: 44px;
+  font-weight: 600;
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+
+.service input {
+  accent-color: var(--accent);
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0;
+}
+
+.service label:hover {
+  text-decoration: underline;
+}
+
+.service label:active {
+  text-decoration-style: double;
+}
+
+.slot-selector {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--unit);
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.slot-selector label {
+  display: grid;
+  position: relative;
+}
+
+.slot-selector input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  appearance: none;
+  background: transparent;
+  border: 1px solid #897b70;
+  border-radius: 0.375rem;
+  margin: 0;
+  cursor: pointer;
+}
+
+.slot-selector span {
+  position: relative;
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  line-height: 1.2;
+  padding: 0.4rem 0.125rem;
+  min-height: 46px;
+  font-weight: 600;
+  transition: transform var(--duration);
+}
+
+.slot-selector input:checked {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.slot-selector input:checked + span {
+  color: var(--paper);
+  font-weight: 800;
+}
+
+.slot-selector input:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.slot-selector input:hover + span {
+  text-decoration: underline;
+}
+
+.slot-selector input:active {
+  border-width: 3px;
+}
+
+@media (forced-colors: active) {
+  .slot-selector input:checked + span { text-decoration: underline; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .slot-selector input:active + span {
+    transform: translateY(1px);
+  }
+}
+
+@media (max-width: 23rem) {
+  .site-header nav { gap: var(--unit); }
+  .brand { font-size: 1.375rem; }
+  .menu-link { font-size: 0.9375rem; }
+}
+
+@media (max-width: 42rem) {
+  .site {
+    width: calc(100% - 2rem);
+  }
+
+  .service {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+
+  .slot-selector {
+    font-size: clamp(0.8125rem, 3.65vw, 1rem);
+  }
+}

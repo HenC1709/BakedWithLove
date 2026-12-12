@@ -33,7 +33,7 @@ body {
   overflow-wrap: anywhere;
 }
 
-.site-header,
+.site-header nav,
 .site-footer {
   display: flex;
   align-items: center;
@@ -105,28 +105,28 @@ a:active {
   scroll-margin-block: 1rem;
 }
 
+.menu-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 700;
+  color: var(--accent);
+}
+
 .business-type {
+  display: block;
+  margin-bottom: 1rem;
   font-weight: 600;
 }
 
-@media (max-width: 28rem) {
-  .site-header {
-    flex-direction: column;
-  }
-}
-
-.site main {
-  display: grid;
-  align-content: center;
-}
-
 .intro {
+  padding-block: clamp(1rem, 5vw, 4rem) clamp(3rem, 8vw, 7rem);
   text-align: center;
 }
 
 .intro h1 {
   margin: 0;
-  font-size: var(--title);
+  font-size: min(var(--title), 6.5rem);
   font-weight: 400;
   line-height: 0.98;
   letter-spacing: -0.055em;

@@ -17,6 +17,9 @@
   --paper: #f8f5ef;
   --ink: #1f1b18;
   --accent: #b8381f;
+  --line: #d9cfc2;
+  --placeholder: #ebe4da;
+  --muted: #65584f;
   --font: Nunito, system-ui, sans-serif;
   --unit: 0.5rem;
   --margin: clamp(1rem, 8vw, 7.5rem);

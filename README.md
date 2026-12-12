@@ -2,9 +2,9 @@
 
 Web en desarrollo para consultar la carta de un café-restaurante según el momento del día.
 
-Al cierre local del **Sprint 2**, la página de inicio presenta la oferta de la mañana, el mediodía y la tarde. Incluye cabecera adaptable, salto al contenido por teclado y enlace de regreso a la cabecera. La API expone `GET /api/health`. La presentación funciona aunque la API esté apagada.
+En el [Sprint 3](docs/SPRINT-03.md), Nuestra carta permite consultar 13 productos preliminares. La selección automática sigue la hora de Colombia. Puedes elegir otra franja, consultar toda la carta o reactivar Seguir horario. Al cerrar se muestra el aviso del establecimiento. Los precios, fotos y categorías definitivas están pendientes. La API expone `GET /api/health`. La carta funciona con datos locales.
 
-La consulta de productos por franja, la galería, la historia, el contacto, las políticas legales y la administración de la carta siguen en el [roadmap](docs/ROADMAP.md). El Sprint 6 prevé una demo visual y el Sprint 12, acceso de pruebas para el cliente.
+La galería, la historia, el contacto, las políticas legales y la administración de la carta siguen en el [roadmap](docs/ROADMAP.md). El Sprint 6 prevé una demo visual y el Sprint 12, acceso de pruebas para el cliente.
 
 ## Puesta en marcha en Windows
 
@@ -69,7 +69,7 @@ La prueba inicia su propio proceso en el puerto 5080, valida el estado HTTP y el
 | [scripts](scripts/) | Comprobación HTTP en PowerShell. |
 | [docs](docs/) | Decisiones, planificación y resultados por sprint. |
 
-El [flujo de GitHub Actions](.github/workflows/ci.yml) define trabajos separados para frontend y backend en PR hacia `main` y grupos de integración. Queda pendiente verificar en GitHub la ejecución y el bloqueo de integración ante fallos.
+El [flujo de GitHub Actions](.github/workflows/ci.yml) define trabajos separados para frontend y backend en PR hacia `main` y grupos de integración. El PR 1 pasó los dos trabajos. Queda pendiente verificar el bloqueo de integración ante fallos.
 
 ## Documentación
 

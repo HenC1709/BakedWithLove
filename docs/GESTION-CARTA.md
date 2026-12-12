@@ -43,7 +43,7 @@ Un borrador sobre un producto existente conserva visible la versión publicada. 
 1. **Editar la carta.** Daniel modifica precios, productos, fotos u horarios en un borrador. La API comprueba importes, moneda, datos obligatorios, imágenes y franjas. Daniel revisa las diferencias y confirma. Si algo falla, se indica qué corregir y sigue vigente la versión anterior. Restaurar una versión editorial requiere revisión y conserva la disponibilidad actual de los productos existentes.
 2. **Cambiar disponibilidad.** Daniel selecciona uno o varios productos publicados, ve la cantidad y los nombres y confirma Agotado o Disponible. La API aplica el lote completo o lo rechaza si algún producto ha cambiado o se ha retirado. Registra el resultado y permite deshacerlo si no hubo cambios posteriores. Esta acción nunca publica borradores ni se revierte al cambiar el día.
 
-Proponemos una disponibilidad común a todas las franjas de cada producto. Los horarios de apertura y las franjas de servicio se gestionan por separado. Una excepción por fecha prevalece sobre el horario habitual correspondiente. Al terminar, vuelve el horario habitual sin alterar los agotados.
+Daniel confirmó una disponibilidad común a todas las franjas de cada producto. Desde el editor podrá cambiar las franjas de una ficha sin alterar ese estado. Ver [horarios y productos compartidos](SPRINT-03.md). Los horarios de apertura y las franjas de servicio se gestionan por separado. Una excepción por fecha prevalece sobre el horario habitual correspondiente. Al terminar, vuelve el horario habitual sin alterar los agotados.
 
 ## Diseño técnico propuesto
 
