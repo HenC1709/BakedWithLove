@@ -17,7 +17,7 @@ export function MenuSection() {
       <header className="menu-heading">
         <p>Nuestra carta</p>
         <h2 id="menu-title">Un sabor para cada momento.</h2>
-        <p>Selección preliminar. Categorías y precios por confirmar.</p>
+        <p>Carta preliminar. Las fotos, los precios y la disponibilidad son de muestra.</p>
       </header>
       <TimeSlotSelector
         active={active}
