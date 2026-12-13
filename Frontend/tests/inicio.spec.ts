@@ -5,6 +5,8 @@ const links = [
   { name: 'BakedWithLove, inicio', target: '#inicio' },
   { name: 'Nuestra carta', target: '#carta' },
   { name: 'Galería', target: '#galeria' },
+  { name: 'Nuestra historia', target: '#historia' },
+  { name: 'Contacto', target: '#contacto' },
   { name: 'Volver arriba', target: '#cabecera' },
 ]
 

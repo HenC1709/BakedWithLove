@@ -111,6 +111,20 @@ a:active {
   gap: 0 1.25rem;
 }
 
+@media (max-width: 48rem) {
+  .site-header nav { justify-content: center; }
+  .site-links { width: 100%; justify-content: center; }
+}
+
+@media (max-width: 30rem) {
+  .site-links {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    justify-items: center;
+    column-gap: 0.5rem;
+  }
+}
+
 .menu-link {
   display: inline-flex;
   align-items: center;

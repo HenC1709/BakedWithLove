@@ -3,6 +3,8 @@ import { SiteFooter } from './components/SiteFooter'
 import { SiteHeader } from './components/SiteHeader'
 import { MenuSection } from './components/menu/MenuSection'
 import { Gallery } from './components/gallery/Gallery'
+import { Story } from './components/Story'
+import { Contact } from './components/Contact'
 
 export function App() {
   return (
@@ -12,6 +14,8 @@ export function App() {
         <Introduction />
         <MenuSection />
         <Gallery />
+        <Story />
+        <Contact />
       </main>
       <SiteFooter />
     </div>

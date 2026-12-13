@@ -6,7 +6,9 @@ En el [Sprint 3](docs/SPRINT-03.md), Nuestra carta permite consultar 13 producto
 
 La [galería del Sprint 4](docs/SPRINT-04.md) muestra cuatro fotografías de referencia. En Galería puedes filtrar por categoría y abrir una foto. Usa las flechas para pasar a otra, 2× para ampliar y Escape para cerrar.
 
-La historia, el contacto, las políticas legales y la administración de la carta siguen en el [roadmap](docs/ROADMAP.md). El Sprint 6 prevé una demo visual y el Sprint 12, acceso de pruebas para el cliente.
+El [Sprint 5](docs/SPRINT-05.md) incorpora Nuestra historia y Contacto. La trayectoria de 2021 a 2026 tiene espacios reservados para el archivo familiar. La visión 2030 recoge aspiraciones. La ubicación es provisional y los canales siguen sin enlaces hasta recibir los datos oficiales.
+
+El consentimiento configurable, los documentos legales y la administración de la carta siguen en el [roadmap](docs/ROADMAP.md). El Sprint 6 prevé una demo visual y el Sprint 12, acceso de pruebas para el cliente.
 
 ## Puesta en marcha en Windows
 
