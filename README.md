@@ -8,7 +8,7 @@ La [galería del Sprint 4](docs/SPRINT-04.md) muestra cuatro fotografías de ref
 
 El [Sprint 5](docs/SPRINT-05.md) incorpora Nuestra historia y Contacto. La trayectoria de 2021 a 2026 tiene espacios reservados para el archivo familiar. La visión 2030 recoge aspiraciones. La ubicación es provisional y los canales siguen sin enlaces hasta recibir los datos oficiales.
 
-El consentimiento configurable, los documentos legales y la administración de la carta siguen en el [roadmap](docs/ROADMAP.md). El Sprint 6 prevé una demo visual y el Sprint 12, acceso de pruebas para el cliente.
+El [aviso de consentimiento](docs/PRIVACIDAD-TECNICA.md) permanece oculto porque no hay servicios opcionales configurados. La persistencia de preferencias, los documentos legales y la administración de la carta siguen en el [roadmap](docs/ROADMAP.md). El Sprint 6 prevé una demo visual y el Sprint 12, acceso de pruebas para el cliente.
 
 ## Puesta en marcha en Windows
 

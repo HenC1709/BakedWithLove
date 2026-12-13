@@ -42,7 +42,13 @@ En Windows, desde Frontend, pasaron npm.cmd run lint, npm.cmd run build y npm.cm
 
 En una comprobación adicional sobre la compilación a esos anchos y 1024 px se verificaron seis años ordenados, seis marcadores estáticos, ausencia de imágenes históricas y botones o enlaces de contacto, siete horarios correctos y ausencia de desbordamiento horizontal. Se revisaron capturas de la historia en móvil y del contacto en escritorio. No se probó en dispositivos físicos ni se repitió el verificador visual del Sprint 4. No se añadieron paquetes.
 
-T3–T8 siguen pendientes. Las pruebas permanentes del reloj y la galería señaladas en S3 y S4 no forman parte de estas dos tareas.
+## Resultado de T3 a T5
+
+T3, T4 y T5 completadas el 13 de diciembre de 2026. El [inventario y las verificaciones](PRIVACIDAD-TECNICA.md) describen el recorrido local antes y después del cambio, la configuración vacía y los límites del bloqueo.
+
+ESLint y la compilación de TypeScript y Vite pasaron. Las 48 pruebas existentes de Playwright pasaron en Chromium. Se hicieron además ocho ensayos temporales de aceptación y rechazo con un servicio simulado. No se añadieron dependencias. No se ejecutó CI remota ni se probó en dispositivos físicos. Se revisaron las capturas del aviso de prueba en móvil y escritorio sin repetir el verificador de diseño del Sprint 4.
+
+Quedan T6 (persistencia y retirada), T7 (borradores legales) y T8 (pruebas permanentes y cierre). Las pruebas permanentes del reloj y la galería señaladas en S3 y S4 quedan fuera de este cambio.
 
 ## Límites y planificación
 
