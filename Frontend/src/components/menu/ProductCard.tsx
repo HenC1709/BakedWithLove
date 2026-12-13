@@ -1,4 +1,4 @@
-import { ProductPhoto } from './ProductPhoto'
+import { Photo } from '../Photo'
 import type { CardProduct } from '../../models/product'
 
 const pesos = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 0 })
@@ -10,8 +10,9 @@ export function ProductCard({ product }: { product: CardProduct }) {
 
   return (
     <article className="product">
-      <div className="product-photo">
-        <ProductPhoto key={photo} src={photo} name={name} />
+      <div className="product-photo photo-frame">
+        <Photo key={photo} src={photo} name={name}
+          sizes="(min-width: 90rem) 387px, (min-width: 64rem) 28vw, (min-width: 38rem) 46vw, 100vw" />
         {availability && (
           <strong className="stock">
             {availability === 'soldOut' ? 'Agotado' : 'Disponible'}

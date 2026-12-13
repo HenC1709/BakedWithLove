@@ -4,7 +4,9 @@ Web en desarrollo para consultar la carta de un café-restaurante según el mome
 
 En el [Sprint 3](docs/SPRINT-03.md), Nuestra carta permite consultar 13 productos preliminares. La selección automática sigue la hora de Colombia. Puedes elegir otra franja, consultar toda la carta o reactivar Seguir horario. Al cerrar se muestra el aviso del establecimiento. Los precios, fotos y categorías definitivas están pendientes. La API expone `GET /api/health`. La carta funciona con datos locales.
 
-La galería, la historia, el contacto, las políticas legales y la administración de la carta siguen en el [roadmap](docs/ROADMAP.md). El Sprint 6 prevé una demo visual y el Sprint 12, acceso de pruebas para el cliente.
+La [galería del Sprint 4](docs/SPRINT-04.md) muestra cuatro fotografías de referencia. En Galería puedes filtrar por categoría y abrir una foto. Usa las flechas para pasar a otra, 2× para ampliar y Escape para cerrar.
+
+La historia, el contacto, las políticas legales y la administración de la carta siguen en el [roadmap](docs/ROADMAP.md). El Sprint 6 prevé una demo visual y el Sprint 12, acceso de pruebas para el cliente.
 
 ## Puesta en marcha en Windows
 

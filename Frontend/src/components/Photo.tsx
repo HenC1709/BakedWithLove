@@ -1,7 +1,15 @@
 import { useState } from 'react'
+import { thumbnails } from '../data/thumbnails'
+import '../styles/photo.css'
 
-/** La tarjeta usa la URL como clave para reiniciar el estado al sustituir una foto. */
-export function ProductPhoto({ src, name }: { src?: string; name: string }) {
+type PhotoProps = {
+  src?: string
+  name: string
+  sizes?: string
+}
+
+/** La URL como clave reinicia la carga al sustituir una foto. */
+export function Photo({ src, name, sizes }: PhotoProps) {
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading')
 
   if (!src || state === 'error') {
@@ -18,11 +26,14 @@ export function ProductPhoto({ src, name }: { src?: string; name: string }) {
     )
   }
 
+  const small = sizes && thumbnails.get(src)
   return (
     <>
       {state === 'loading' && <span className="photo-skeleton" aria-hidden="true" />}
       <img
-        src={src} alt={name} width="1448" height="1086" loading="lazy" decoding="async"
+        src={src} alt={name} width="1448" height="1086"
+        srcSet={small ? `${small} 640w, ${src} 1448w` : undefined}
+        sizes={sizes} loading={sizes ? 'lazy' : 'eager'} decoding="async"
         className={state === 'ready' ? 'loaded' : undefined}
         onLoad={() => setState('ready')}
         onError={() => setState('error')}

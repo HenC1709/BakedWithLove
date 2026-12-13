@@ -105,6 +105,12 @@ a:active {
   scroll-margin-block: 1rem;
 }
 
+.site-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.25rem;
+}
+
 .menu-link {
   display: inline-flex;
   align-items: center;

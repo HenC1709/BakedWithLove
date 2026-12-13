@@ -7,7 +7,10 @@ export function SiteHeader() {
         <a className="brand" href="#inicio" aria-label="BakedWithLove, inicio">
           BakedWith<span>Love</span>
         </a>
-        <a className="menu-link" href="#carta">Nuestra carta</a>
+        <div className="site-links">
+          <a className="menu-link" href="#carta">Nuestra carta</a>
+          <a className="menu-link" href="#galeria">Galería</a>
+        </div>
       </nav>
     </header>
   )
