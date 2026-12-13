@@ -20,4 +20,16 @@ export type Product = ProductSelection & Readonly<{
   category: keyof typeof productCategories
   publication: 'draft' | 'published' | 'retired'
   availability: 'available' | 'soldOut'
+  priceCop: number
+  description: string
+  photo?: string
+  ingredients?: string
+  allergens?: string
+  vegetarian?: boolean
+  vegan?: boolean
 }>
+
+/** La maqueta admite fichas incompletas sin convertirlas en productos publicados. */
+export type CardProduct = ProductSelection & Partial<Omit<Product, 'publication' | 'category'>> & {
+  sample?: boolean
+}

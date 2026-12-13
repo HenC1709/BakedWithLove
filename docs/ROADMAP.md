@@ -61,14 +61,14 @@ Se aplazan campañas programadas, importación desde Excel y delegación. El MVP
 
 ## Sprint 4 · Productos y galería
 
-1. Acordar proporciones finales.
-2. Revisar la cuadrícula de S3, verificar Agotado con datos de prueba y excluir productos retirados.
-3. Maquetar galería.
-4. Implementar Skeleton Screens en ambas con la misma caja que la imagen final.
-5. Simular carga sin fotos reales y etiquetar muestras.
-6. Usar transición breve de opacidad con alternativa estática.
-7. Cubrir vacío y error.
-8. Medir CLS durante el reemplazo.
+1. Registrar los acuerdos de [productos y galería](SPRINT-04.md).
+2. Completar tarjetas con precio en COP, descripción, disponibilidad y detalles.
+3. Distinguir carga, foto visible, ausencia y fallo en la misma caja 4:3.
+4. Maquetar la galería adaptable.
+5. Filtrar por categoría, ocultar categorías vacías y destacar fotos.
+6. Ampliar fotos con teclado, Escape, retorno del foco y controles táctiles.
+7. Optimizar carga, comprobar movimiento reducido y medir CLS durante el reemplazo.
+8. Automatizar pruebas, validar rendimiento y documentar el cierre.
 
 ## Sprint 5 · Historia, contacto y privacidad
 
@@ -94,7 +94,7 @@ Se aplazan campañas programadas, importación desde Excel y delegación. El MVP
 
 ## Sprint 7 · Datos y acceso editorial
 
-1. Inventariar datos aprobados y acordar moneda.
+1. Inventariar datos aprobados y verificar precios finales en COP con impuestos incluidos.
 2. Definir contratos de producto, galería y contenido editorial.
 3. Modelar productos y franjas con relación de muchos a muchos.
 4. Separar disponibilidad, borradores y versiones publicadas.

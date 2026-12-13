@@ -4,6 +4,7 @@ const links = [
   { name: 'Saltar al contenido', target: '#contenido' },
   { name: 'BakedWithLove, inicio', target: '#inicio' },
   { name: 'Nuestra carta', target: '#carta' },
+  { name: 'Galería', target: '#galeria' },
   { name: 'Volver arriba', target: '#cabecera' },
 ]
 
@@ -24,8 +25,9 @@ test('la presentación cabe en el ancho disponible', async ({ page }) => {
 
 for (const [index, { name, target }] of links.entries()) {
   test(`Tab y Enter llevan de «${name}» a ${target}`, async ({ page }) => {
-    // Antes del pie se recorren la casilla de horario y el grupo de franjas.
-    const steps = index + 1 + (target === '#cabecera' ? 2 : 0)
+    const details = await page.locator('.product summary').count()
+    const galleryControls = await page.locator('#galeria button:visible').count()
+    const steps = index + 1 + (target === '#cabecera' ? 2 + details + galleryControls : 0)
     for (let step = 0; step < steps; step++) await page.keyboard.press('Tab')
 
     const link = page.getByRole('link', { name, exact: true })
