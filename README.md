@@ -79,7 +79,7 @@ El [flujo de GitHub Actions](.github/workflows/ci.yml) define trabajos separados
 ## Documentación
 
 - [Arquitectura y entorno local](docs/ARQUITECTURA.md)
-- [Contratos preliminares de la Minimal API](docs/API-CONTRACTS.md) y [diseño de datos aprobado](docs/MODELO-DATOS.md)
+- [Sprint 7 e inventario comercial](docs/SPRINT-07.md), [contratos de la Minimal API](docs/API-CONTRACTS.md) y [diseño de datos aprobado](docs/MODELO-DATOS.md)
 - [Sistema de diseño](docs/DESIGN.md)
 - [Requisitos y propuesta para gestionar la carta](docs/GESTION-CARTA.md)
 - [Plan de 16 sprints](docs/ROADMAP.md)

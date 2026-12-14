@@ -1,6 +1,8 @@
-# Contratos preliminares para la Minimal API
+# Contratos de la Minimal API · S7-T02
 
-Sprint 6, tarea 6. Solo está implementado `GET /api/health` en [Program.cs](../Backend/Program.cs). Devuelve HTTP 200 con `{"status":"ok"}` cuando responde el proceso. No prueba la base de datos. Las rutas siguientes son propuestas para S7–S10, pendientes de validar en pruebas de integración. El prefijo /api conserva el proxy actual de Vite.
+Solo está implementado `GET /api/health` en [Program.cs](../Backend/Program.cs). Devuelve HTTP 200 con `{"status":"ok"}` cuando responde el proceso. No prueba la base de datos. Las demás operaciones y sus [DTO y reglas de intercambio](API-DTO.md) definen el contrato de desarrollo. Falta validar la implementación mediante pruebas de integración. El prefijo /api conserva el proxy actual de Vite.
+
+S7 cubre disponibilidad interna y sesión. S8 implementará carta, horarios, revisiones y existencias. S9 conectará React. S10 incorporará fotos, galería y contenido institucional según presupuesto. Las rutas de administración de esta página llevan el prefijo /api/admin.
 
 ## ARQ-07 · Vida y disponibilidad
 
@@ -26,7 +28,7 @@ La primera consulta de React pedirá la carta completa. Para unas 45 fichas evit
 
 ### Ejemplo de respuesta de menu
 
-Datos sintéticos reducidos para pruebas. En producción weeklyHours tendrá siete entradas. Los horarios especiales de hoy se reflejan en today. nextChangeAt indica el próximo cambio efectivo de franja, apertura, cierre o fecha. Si está cerrado, isOpen es false y activeSlot es null.
+Ejemplo sintético con un producto. weeklyHours conserva la semana habitual. today indica la jornada efectiva y si hay una excepción. nextChangeAt indica el próximo cambio efectivo de franja, apertura, cierre o fecha. Si está cerrado, isOpen es false y activeSlot es null.
 
 ```json
 {
@@ -39,8 +41,16 @@ Datos sintéticos reducidos para pruebas. En producción weeklyHours tendrá sie
     "isOpen": true,
     "activeSlot": "morning",
     "nextChangeAt": "2026-12-15T16:30:00Z",
-    "today": { "opens": "08:00", "closes": "19:00", "middayStarts": "11:30", "afternoonStarts": "15:00" },
-    "weeklyHours": [{ "weekday": 2, "opens": "08:00", "closes": "19:00" }]
+    "today": { "isExceptional": false, "opens": "08:00", "closes": "19:00", "middayStarts": "11:30", "afternoonStarts": "15:00" },
+    "weeklyHours": [
+      { "weekday": 0, "opens": "09:00", "closes": "18:00" },
+      { "weekday": 1, "opens": null, "closes": null },
+      { "weekday": 2, "opens": "08:00", "closes": "19:00" },
+      { "weekday": 3, "opens": "08:00", "closes": "19:00" },
+      { "weekday": 4, "opens": "08:00", "closes": "19:00" },
+      { "weekday": 5, "opens": "08:00", "closes": "20:00" },
+      { "weekday": 6, "opens": "08:00", "closes": "20:00" }
+    ]
   },
   "categories": [{ "id": "drinks", "name": "Bebidas" }],
   "products": [{

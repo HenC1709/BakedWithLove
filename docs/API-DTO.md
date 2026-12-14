@@ -1,0 +1,81 @@
+# Datos de intercambio · S7-T02
+
+Complemento del [catálogo de rutas](API-CONTRACTS.md) y del [modelo](MODELO-DATOS.md). Define nombres JSON y reglas para futuras pruebas. Los ejemplos son sintéticos. Los identificadores son cadenas opacas, las versiones y sequence son enteros no negativos. Los identificadores de recursos los genera el servidor. El cliente genera un UUID por operationId y lo conserva al reintentar. Las listas sin elementos se devuelven como arrays vacíos.
+
+## Lectura pública
+
+Toda consulta JSON pública de contenido devuelve revisionId, sequence y asOf en UTC junto con los campos siguientes. La revisión identifica el contenido publicado. La secuencia ordena publicaciones y cambios de existencias. Con la misma secuencia prevalece el asOf más reciente al refrescar el servicio. Sin publicación válida se devuelve 503 publication_unavailable. Con publicación válida y selección vacía se devuelve 200.
+
+| Respuesta | Origen y forma |
+|---|---|
+| menu | SiteState y Revision aportan la versión. service resuelve la jornada. categories contiene pares id y name. products contiene las fichas incluidas en orden editorial, sin duplicarlas por franja. |
+| products[] | Product.id, ProductEntry y ProductSlot aportan id, name, description, category, priceCop, slots y photo. Availability aporta availability. El ejemplo completo figura en el catálogo de rutas. |
+| gallery | items ordenados por featured primero y posición después. Cada GalleryItem contiene id, photo, category, featured y, si existen, title, description y productId. Omitir enlaces a productos retirados ocultando la entrada vinculada. |
+| site | SiteContent aporta story y vision2030 como texto, location como texto confirmado o null, y services como lista de textos. milestones conserva el orden editorial de los hitos. channels incluye solo canales habilitados y verificados. |
+
+- category de producto usa breakfast, morningDesserts, lunch, afternoonDesserts o drinks. slots es un conjunto no vacío de morning, midday y afternoon. priceCop es un entero final con impuestos incluidos. Sin precio confirmado se puede guardar un borrador incompleto, pero falla la publicación. ingredients y allergens son textos opcionales. vegetarian y vegan son booleanos opcionales. Omitir lo desconocido.
+- category de galería usa dishes, drinks, facilities, preparation, team o events, en el orden del [catálogo de etiquetas](../Frontend/src/data/gallery.ts). Cada photo contiene id, alt, thumbnailUrl y fullUrl. Los tamaños permitidos en las rutas son thumbnail y full. El producto o hito sin foto devuelve photo nula. La galería exige foto. La URL pública solo sirve derivados vinculados a contenido visible.
+- Milestone contiene id, year entero, title, text y photo. Channel público contiene type, label y href. El editor conserva visible y el destino privado aunque se oculte. Los canales no confirmados nunca generan enlaces públicos. La semana se consulta en menu.
+
+### Jornada habitual y excepciones
+
+La escritura de schedule reemplaza weeklyHours, middayStarts, afternoonStarts y exceptions. Cada día semanal tiene weekday único de 0 a 6 y el par opens y closes, ambos nulos si cierra. Cada excepción identifica localDate en America/Bogota y closed. Con closed verdadero se prohíben las horas. Con false se exige al menos un cambio. El par de apertura se envía completo o se hereda. Un día normalmente cerrado exige ambas horas para abrir. Se puede sustituir cada corte por separado. Validar ambos intervalos tras resolver la herencia. Una jornada corta puede terminar antes de un corte.
+
+Fragmento de prueba de exceptions, sin fechas comerciales aprobadas.
+
+```json
+[
+  { "localDate": "2026-12-14", "closed": false, "opens": "09:00", "closes": "14:00" },
+  { "localDate": "2026-12-15", "closed": true },
+  { "localDate": "2026-12-16", "closed": false, "afternoonStarts": "16:00" }
+]
+```
+
+La API resuelve la excepción del día antes de calcular isOpen y activeSlot. today.isExceptional deriva de la presencia de SpecialDay incluso si solo cambia una franja. En cierre completo today devuelve las cuatro horas nulas. Fuera de horas en un día con servicio, conserva las horas efectivas. En ambos casos activeSlot es null. La interfaz indica la fecha y la condición especial junto al horario habitual, sin deducirlas de isOpen. No se publica un motivo interno.
+
+| Instante de Colombia | Resultado esperado con el fragmento |
+|---|---|
+| Lunes 14, 09:00 | Apertura excepcional, morning. weeklyHours del lunes sigue cerrado. |
+| Lunes 14, 14:00 | Cerrado, horario especial aún visible. |
+| Martes 15, 10:00 | Cierre excepcional, carta completa consultable. |
+| Miércoles 16, 15:30 | Continúa midday, próximo cambio a las 16:00. |
+| Jueves 17, 15:00 | afternoon habitual, isExceptional falso. |
+
+Rechazar fechas imposibles, repetidas o contradictorias con 422 invalid_schedule y errors por ruta, por ejemplo exceptions[1].localDate. La escritura fallida conserva el borrador anterior. nextChangeAt es el siguiente instante UTC de apertura, corte aplicable, cierre o medianoche local, el que llegue primero. El reloj no modifica existencias ni selección manual.
+
+## Sesión y mutaciones
+
+Las rutas relativas se interpretan según [API-CONTRACTS](API-CONTRACTS.md). Las lecturas correctas devuelven 200. Los comandos devuelven 200 con resultado salvo creación (201) o ausencia de cuerpo (204).
+
+| Operación | Entrada y resultado |
+|---|---|
+| Antifalsificación y sesión | GET antiforgery devuelve requestToken. POST login recibe userName y password, responde 200 con userId y permissions como GET session. POST logout responde 204. Renovar el token al cambiar la identidad. |
+| Permisos | edit permite borrador, fotos y vista previa. publish permite historial y publicar la versión revisada. availability permite consultar, cambiar y deshacer existencias. Consultar una operación exige autor y permiso vigente. Daniel posee los tres inicialmente. |
+| Crear borrador | POST draft recibe operationId y sourceRevisionId opcional. Devuelve 201 con draftId, draftVersion y baseRevisionId. La base es la publicación actual o null en el primer borrador, incluso al restaurar una fuente histórica. |
+| Leer y editar | GET draft devuelve esa identificación y products, schedule, gallery y site. Cada modificación exige operationId, draftId y draftVersion. Tras guardar devuelve draftId y la versión incrementada. Descartar devuelve 204. |
+| Producto | Alta con product e initialAvailability, devuelve además productId y 201. Reemplazo con product para el id de la ruta. Datos editoriales equivalentes a la ficha pública, sustituyendo photo por photoId y alt y sin availability ni id generado. visibility acepta included o retired. initialAvailability es obligatorio solo hasta la primera publicación del producto. |
+| Galería y sitio | Reemplazar por la estructura de lectura con referencias photoId y alt, orden del array y canales visibles u ocultos. Conservar los id estables al cambiar fotos. En altas de elementos, omitir id y recuperarlo al leer el borrador. POST photos recibe file y operationId, devuelve 201 con photoId sin modificar la revisión. |
+| Revisar y publicar | GET draft/preview devuelve el borrador, sus versiones y changes con rutas y valores anterior y nuevo. POST publications exige operationId, draftId, draftVersion y baseRevisionId revisados. Devuelve 201 con revisionId y sequence. La primera inclusión inicializa Availability, las siguientes conservan su estado operativo. |
+| Historial y operaciones | GET publications devuelve items con revisionId, publishedAt UTC y authorId. GET operations/{id} devuelve operationId, status del comando y result (null para 204). Ausencia o vencimiento devuelve 404 y obliga a reconciliar antes de repetir. |
+
+### Disponibilidad independiente
+
+GET availability devuelve revisionId, sequence e items con productId, name, availability y stockVersion. Solo intervienen productos incluidos en la revisión activa. Se permite un lote de un elemento. El [ejemplo de lote](API-CONTRACTS.md) muestra una petición y un conflicto. La siguiente respuesta ilustra el caso alternativo de éxito con ambas versiones vigentes y ambos productos previamente disponibles.
+
+```json
+{
+  "batchId": "b1",
+  "revisionId": "r7",
+  "sequence": 24,
+  "items": [
+    { "productId": "p3", "stockVersion": 5, "availability": "soldOut" },
+    { "productId": "p2", "stockVersion": 10, "availability": "soldOut" }
+  ]
+}
+```
+
+POST availability/batches y su undo crean un lote (201). Deshacer recibe operationId y revisionId. El servidor compara las versiones vigentes con las resultantes del lote identificado por la ruta y recupera los estados previos con versiones nuevas. Una sola discrepancia cancela todo. El lote no modifica draftVersion ni revisionId. Una repetición idéntica del mismo autor devuelve la respuesta registrada sin incrementar sequence.
+
+### Errores comprobables
+
+ProblemDetails incluye status, title y code. El contrato distingue 400 invalid_request (incluye slot desconocido), 400 invalid_csrf, 401 unauthenticated, 403 forbidden, 404 not_found, 409 draft_conflict, revision_conflict, stock_conflict u operation_conflict, 413 photo_too_large, 422 invalid_schedule, invalid_product, invalid_batch o invalid_photo y 503 publication_unavailable. El lote vacío o con identificadores repetidos devuelve 422. Un intento editorial de cambiar existencias reales devuelve 422 invalid_product. Ningún error parcial incrementa versiones ni secuencia.

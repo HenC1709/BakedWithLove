@@ -37,4 +37,4 @@ Para mostrar la web manualmente después del ensayo, desde Frontend ejecutar `np
 
 ## Resultado del ensayo
 
-El 13 de diciembre de 2026 pasaron los cuatro recorridos y se generaron 24 PNG. Se inspeccionaron capturas de Inicio, producto y visor a 390 px. Prueba local con tamaños emulados. Quedan pendientes la sesión con Daniel, los dispositivos físicos y el lector de pantalla real.
+El 13 de diciembre de 2026 pasaron los cuatro recorridos y se generaron 24 PNG. Se inspeccionaron capturas de Inicio, producto y visor a 390 px. Daniel revisó el PDF y respondió por escrito. Sus [observaciones](SPRINT-07.md) sustituyen la reunión prevista. Siguen pendientes dispositivos físicos y lector de pantalla real.
