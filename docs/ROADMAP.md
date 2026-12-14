@@ -72,6 +72,8 @@ Se aplazan campañas programadas, importación desde Excel y delegación. El MVP
 
 ## Sprint 5 · Historia, contacto y privacidad
 
+Ocho tareas completadas localmente. Ver [cierre y comprobaciones](SPRINT-05.md). Los documentos permanecen en borrador.
+
 1. Registrar el [alcance aprobado](SPRINT-05.md) y diseñar la trayectoria familiar y la visión 2030.
 2. Integrar historia, contacto, servicios, horarios y los cinco destinos. Mantener inactivos los canales pendientes.
 3. Inventariar tecnologías.

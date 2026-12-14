@@ -48,7 +48,23 @@ T3, T4 y T5 completadas el 13 de diciembre de 2026. El [inventario y las verific
 
 ESLint y la compilación de TypeScript y Vite pasaron. Las 48 pruebas existentes de Playwright pasaron en Chromium. Se hicieron además ocho ensayos temporales de aceptación y rechazo con un servicio simulado. No se añadieron dependencias. No se ejecutó CI remota ni se probó en dispositivos físicos. Se revisaron las capturas del aviso de prueba en móvil y escritorio sin repetir el verificador de diseño del Sprint 4.
 
-Quedan T6 (persistencia y retirada), T7 (borradores legales) y T8 (pruebas permanentes y cierre). Las pruebas permanentes del reloj y la galería señaladas en S3 y S4 quedan fuera de este cambio.
+## Cierre técnico local · 13 de diciembre de 2026
+
+Las ocho tareas del Sprint 5 están verificadas localmente. Quedan por separado las pruebas permanentes del reloj y la galería señaladas en S3 y S4.
+
+| Tarea | Resultado |
+|---|---|
+| T6 | [Preferencias](../Frontend/src/services/useConsent.ts) con persistencia condicional, rechazo, retirada y bloqueo ante errores. El servicio simulado se detuvo al retirar el permiso y no volvió a iniciarse al recargar. |
+| T7 | [Tres borradores](../Frontend/src/data/legal.ts) accesibles desde el pie mediante ?documento=privacidad, ?documento=cookies y ?documento=terminos. Cada página tiene título propio, aviso de revisión profesional y enlace de retorno. |
+| T8 | [Pruebas de privacidad](../Frontend/tests/privacidad.spec.ts) y [documentos](../Frontend/tests/legal.spec.ts) integradas en el comando de Playwright que ejecuta CI. Sin nuevas dependencias. |
+
+La primera comprobación en móvil reveló que al regresar a #pie el navegador buscaba el destino antes de que React lo montara. Se corrigió el foco y desplazamiento inicial tras el montaje. Se repitió el recorrido en las tres páginas y se añadió la prueba de regresión.
+
+- Frontend en Windows con Node 26.13.1. ESLint, TypeScript y Vite correctos. Playwright ejecutó 72 de 72 pruebas en Chromium con tres trabajadores a 320, 390, 768 y 1440 px. Se verificó teclado, retorno, recarga, bloqueo de almacenamiento, datos corruptos, alcance distinto y ausencia de contactos externos en la prueba de producción. Aviso de consola por NO_COLOR y FORCE_COLOR sin impacto en el resultado.
+- .NET 10.0.404. Compilación Release con --no-restore sin errores ni advertencias. Test-ApiHealth.ps1 en el puerto 5087 devolvió HTTP 200 y status ok. No hubo cambios en Backend.
+- El flujo de GitHub Actions ya invoca npm run test:e2e. Se revisó el YAML sin lanzar el flujo remoto. No se verificaron dispositivos físicos, infraestructura de producción ni cumplimiento legal definitivo.
+
+Para la demostración de S6 mantener la configuración vacía. Revisar los borradores con Daniel y un profesional antes de cualquier publicación comercial. Quedan pendientes identidad legal definitiva, canal para solicitudes y datos del alojamiento. La referencia para las consultas sobre datos personales es la [Ley 1581 de 2012, artículo 8](https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=49981).
 
 ## Límites y planificación
 

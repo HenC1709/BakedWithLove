@@ -30,7 +30,13 @@ Actualmente no hay finalidades opcionales autorizadas. No incorporar Google Anal
 
 La [configuración](../Frontend/src/data/optional-services.ts) es una lista vacía. Cada servicio deberá indicar su nombre y finalidad. Su función de inicio debe cargar el proveedor solo al ejecutarse y devolver una función de limpieza. No incluir etiquetas de terceros en el HTML ni importaciones con efectos al declarar servicios. El [control de activación](../Frontend/src/services/consent.ts) solo gobierna las integraciones registradas. No intercepta código externo que alguien añada por otra vía.
 
-El [aviso](../Frontend/src/components/ConsentBanner.tsx) aparece tras la navegación si la lista tiene servicios y no se ha decidido. Se puede ignorar y navegar. Las dos acciones tienen igual tamaño y devuelven el foco a Inicio. La decisión es conjunta para la lista y solo dura mientras la aplicación esté montada. No se lee ni escribe en almacenamiento. Antes de habilitar cualquier proveedor, revisar sus finalidades, la forma de informar al visitante y las opciones de retirada.
+El [aviso](../Frontend/src/components/ConsentBanner.tsx) aparece bajo la navegación si la lista tiene servicios y no se ha decidido. Se puede ignorar y navegar. La decisión es conjunta para la lista. Antes de habilitar proveedores, revisar las finalidades y si hacen falta opciones separadas.
+
+## Persistencia desde T6
+
+Sin servicios configurados no se lee ni escribe la preferencia y no aparecen el aviso ni el botón de configuración. Con servicios, [useConsent](../Frontend/src/services/useConsent.ts) guarda en localStorage la clave bakedwithlove.consent.v1 con la decisión y la lista ordenada de nombres y finalidades. Sin caducidad automática. Cambiar esa lista o encontrar datos ilegibles devuelve el estado pendiente. La primera decisión lleva a Inicio. Configurar cookies permite cambiarla desde el pie y devuelve allí el foco. El evento storage sincroniza pestañas.
+
+Al retirar, React ejecuta las funciones de limpieza de los servicios. Cada futuro proveedor debe definir cómo detener sus propias conexiones y limpiar sus datos. Si falla la escritura, se bloquea la activación, se intenta borrar el valor anterior y se informa al visitante. Si el navegador impide también el borrado no se puede garantizar la eliminación de un permiso anterior al recuperar el almacenamiento.
 
 ## Evidencia de T4 y T5
 

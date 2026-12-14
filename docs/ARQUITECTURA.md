@@ -25,9 +25,12 @@ Abrir [Inicio](http://127.0.0.1:5173/). Comparar [salud directa](http://127.0.0.
 - Vite reenvía /api a Kestrel en desarrollo. Esto permite probar el contrato desde el mismo origen sin abrir CORS. Reservar 5173 y 5080 en la máquina. El proxy de producción queda pendiente.
 - Program.cs expone una comprobación del proceso con Minimal API. El SDK Web incluye ASP.NET Core. Aún no hay persistencia ni datos comerciales.
 - React y React DOM renderizan TSX. El plugin de React integra la recarga en desarrollo. TypeScript y los tipos de React verifican el código. ESLint, @eslint/js y typescript-eslint aplican reglas recomendadas. Fontsource sirve Nunito latina sin contactar a Google. El lockfile fija el árbol instalado.
-- tokens.css concentra los valores de [diseño](DESIGN.md). base.css aplica composición, foco y movimiento. No hay bibliotecas de animación, cookies, almacenamiento web ni seguimiento.
+- tokens.css concentra los valores de [diseño](DESIGN.md). base.css aplica composición, foco y movimiento. El [consentimiento](PRIVACIDAD-TECNICA.md) solo usa localStorage cuando hay servicios opcionales configurados. La lista está vacía.
+- main.tsx selecciona LegalPage para los tres valores conocidos del parámetro documento. Estas páginas no montan la carta ni activan servicios. Las demás URL muestran App con sus cinco destinos. El retorno a #pie se resuelve tras montar React.
 
 ## Pruebas en navegador
+
+El segundo servidor de Playwright usa Vite en 5186 para sustituir la configuración de servicios en memoria únicamente durante los ensayos de consentimiento. La compilación pública no incluye ese servicio de prueba.
 
 La [suite de Inicio](../Frontend/tests/inicio.spec.ts) usa @playwright/test como dependencia de desarrollo. Ejecuta el build de producción con Vite Preview en el puerto 4173. Playwright inicia y detiene el servidor. El cliente compilado no incluye el navegador ni el código de pruebas. Consultar el [README](../README.md#pruebas-locales) para instalar Chromium y ejecutar las mismas comprobaciones en Windows.
 

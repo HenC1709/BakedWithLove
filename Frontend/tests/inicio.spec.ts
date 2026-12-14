@@ -29,7 +29,8 @@ for (const [index, { name, target }] of links.entries()) {
   test(`Tab y Enter llevan de «${name}» a ${target}`, async ({ page }) => {
     const details = await page.locator('.product summary').count()
     const galleryControls = await page.locator('#galeria button:visible').count()
-    const steps = index + 1 + (target === '#cabecera' ? 2 + details + galleryControls : 0)
+    const legalLinks = await page.locator('footer nav a').count()
+    const steps = index + 1 + (target === '#cabecera' ? 2 + details + galleryControls + legalLinks : 0)
     for (let step = 0; step < steps; step++) await page.keyboard.press('Tab')
 
     const link = page.getByRole('link', { name, exact: true })
