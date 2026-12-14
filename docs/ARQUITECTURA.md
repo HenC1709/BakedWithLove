@@ -20,13 +20,72 @@ Abrir [Inicio](http://127.0.0.1:5173/). Comparar [salud directa](http://127.0.0.
 
 ## Flujo y límites
 
-- Vite sirve index.html. main.tsx monta App en modo estricto. Inicio funciona sin API. El navegador solo solicita recursos locales.
+- Vite sirve index.html. main.tsx monta la aplicación en modo estricto. Inicio funciona sin API. El navegador solo solicita recursos locales.
 - App compone SiteHeader, main con Introduction y SiteFooter. Los tres componentes viven en Frontend/src/components. La navegación usa anclas HTML y destinos con tabIndex negativo para aceptar el foco sin agregar paradas a Tab. La marca apunta a #inicio, el salto a #contenido y el retorno a #cabecera.
 - Vite reenvía /api a Kestrel en desarrollo. Esto permite probar el contrato desde el mismo origen sin abrir CORS. Reservar 5173 y 5080 en la máquina. El proxy de producción queda pendiente.
 - Program.cs expone una comprobación del proceso con Minimal API. El SDK Web incluye ASP.NET Core. Aún no hay persistencia ni datos comerciales.
 - React y React DOM renderizan TSX. El plugin de React integra la recarga en desarrollo. TypeScript y los tipos de React verifican el código. ESLint, @eslint/js y typescript-eslint aplican reglas recomendadas. Fontsource sirve Nunito latina sin contactar a Google. El lockfile fija el árbol instalado.
 - tokens.css concentra los valores de [diseño](DESIGN.md). base.css aplica composición, foco y movimiento. El [consentimiento](PRIVACIDAD-TECNICA.md) solo usa localStorage cuando hay servicios opcionales configurados. La lista está vacía.
 - main.tsx selecciona LegalPage para los tres valores conocidos del parámetro documento. Estas páginas no montan la carta ni activan servicios. Las demás URL muestran App con sus cinco destinos. El retorno a #pie se resuelve tras montar React.
+
+## Transición aprobada a la API comercial · S6 T6
+
+La revisión técnica aprobó el monolito modular en .NET 10 Minimal API, REST/JSON, EF Core 10, SQLite, ASP.NET Core Identity, xUnit y WebApplicationFactory. La demo continúa con datos locales. Crear el proyecto de pruebas cuando se autorice S7. Ver [modelo de datos](MODELO-DATOS.md), [contratos HTTP](API-CONTRACTS.md) y [requisitos de Daniel](GESTION-CARTA.md). No se han instalado paquetes de backend ni elegido alojamiento.
+
+| Límite | Responsabilidad prevista |
+|---|---|
+| Program.cs | Configurar dependencias, manejo de errores, autenticación y grupos de rutas. Conservar /api/health sin cambios. |
+| Endpoints | Separar lectura pública, sesión y editor. Traducir entradas HTTP a operaciones y devolver DTO o ProblemDetails. |
+| Contracts | Solicitudes de escritura separadas de respuestas públicas y privadas. Evitar serializar directamente entidades de EF. |
+| Services | Resolver horario con TimeProvider, validar publicaciones, cambiar existencias y coordinar transacciones. |
+| Data | DbContext, configuración de claves, relaciones, índices y migraciones. Usar EF Core directamente mientras sea suficiente. |
+| Almacenamiento | Preparar fotos antes de referenciarlas, separar vistas previas privadas y derivados públicos. |
+| Backend.Tests | xUnit para reglas puras y WebApplicationFactory con SQLite temporal aislado para integración. |
+
+Crear cada módulo cuando tenga su primer caso de uso. No hay necesidad identificada de microservicios, una segunda API, un repositorio por entidad ni un intermediario de comandos. Mantener el mismo origen para navegador y API facilita la sesión privada. La copia de contingencia debe poder servirse incluso si Kestrel deja de responder.
+
+### ARQ-04 · Claves de ASP.NET Core Data Protection
+
+**Implementación en S7 y ensayo de despliegue en S11.** Persistir el anillo de claves fuera del repositorio, la raíz pública y los directorios reemplazados al publicar. Un almacén por entorno y un nombre de aplicación estable dentro del mismo entorno. Restringir permisos a la identidad del servicio y al proceso autorizado de respaldo. Configurar explícitamente cifrado en reposo mediante certificado de despliegue o protector administrado por el alojamiento. Mantener el material de descifrado separado del anillo y de sus copias, bajo custodia de BakedWithLove.
+
+Permitir rotación normal y conservar claves y protectores anteriores mientras deban descifrarse datos vigentes. No borrar claves como mecanismo habitual de cierre de sesión. Si se detecta compromiso, revocar las claves afectadas, renovar el material y forzar nueva autenticación. Si el almacén persistente no está disponible, bloquear el acceso privado y avisar al operador. No sustituirlo silenciosamente por claves efímeras.
+
+**Aceptación.** Reiniciar y redesplegar con sesión válida. Debe seguir siendo legible si el usuario conserva permisos. Verificar aislamiento entre pruebas y producción, imposibilidad de leer el anillo sin el protector y recuperación desde copia cifrada en entorno aislado. Después de restaurar una base antigua, invalidar sesiones previas y revisar permisos antes de reabrir el editor para evitar recuperar accesos revocados.
+
+Referencia de [configuración de Data Protection](https://learn.microsoft.com/en-us/aspnet/core/security/data-protection/configuration/overview?view=aspnetcore-10.0).
+
+### ARQ-05 · Recuperación del acceso administrativo
+
+**Implementación en S7 y simulacro en S11 antes del acceso de S12.** Para un único administrador se adopta recuperación asistida, sin registro público ni nuevo endpoint. Al dar de alta a Daniel, acordar con el titular dos vías independientes de verificación y un responsable operativo autorizado. No usar los datos provisionales de la demo.
+
+1. Registrar solicitud y motivo. Verificar la identidad por los canales previamente acordados. Ante discrepancias suspender el trámite, sin revelar si existe la cuenta. Limitar intentos y registrar el resultado sin secretos.
+2. El operador autorizado inicia en consola privada un restablecimiento mediante Identity. Entregar por canal verificado un código de un solo uso, vinculado al usuario, con vigencia propuesta de 15 minutos. Daniel introduce el código y su nueva contraseña en una sesión privada supervisada sin exponerla al operador. No guardar secretos en registros, historial de comandos ni tickets.
+3. Tras el cambio, invalidar códigos anteriores y todas las sesiones mediante ARQ-02. Mantener permisos y estado de la cuenta. Si la cuenta estaba desactivada, exigir revisión independiente para reactivarla. Avisar al titular y exigir inicio de sesión ordinario.
+4. Si se pierden ambos canales, escalar a verificación documentada de titularidad con BakedWithLove. No usar cuentas universales, contraseñas predeterminadas ni modificaciones manuales de tablas.
+
+**Aceptación.** Un código vencido, repetido o de otra cuenta no funciona. Verificar que el restablecimiento válido elimina el acceso con la contraseña y las cookies anteriores, no concede permisos adicionales y deja constancia sin credenciales. Ensayar también la falta de un canal confirmado y la cuenta desactivada.
+
+Referencia de [OWASP para recuperación de cuentas](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html).
+
+### Sustitución progresiva de la maqueta
+
+1. En S7 acordar los DTO y trasladar los casos de [horarios](../Frontend/tests/unit/horarios.test.ts) y [productos](../Frontend/tests/unit/productos.test.ts) a ejemplos equivalentes de C#. Usar datos sintéticos aislados mientras falten fichas aprobadas.
+2. En S8 exponer la carta publicada. Separar la revisión editorial de la versión de disponibilidad. Exigir autorización en toda operación privada. Probar antes de conectar el navegador.
+3. En S9 sustituir menuPreview y la clasificación provisional de MenuGroups mediante un adaptador de lectura. El servidor entrega la categoría, las asignaciones y la franja real. React conserva la selección manual, el formato COP y los estados de carga y error. Cambiar a la fuente comercial de forma explícita. No mezclar ejemplos locales con datos reales.
+4. Reemplazar watchActiveSlot en el flujo comercial por actualizaciones de la API al recuperar visibilidad y al vencer el intervalo entre asOf y nextChangeAt. Usar tiempo transcurrido para no depender de la hora civil del visitante. Una respuesta antigua no debe sobrescribir otra más reciente. Descartar solicitudes superadas y comparar sequence y asOf.
+5. En S10 conectar galería, contacto e historia a publicaciones verificadas. Eliminar módulos de demostración del flujo comercial tras comprobar equivalencia. Mantener las pruebas del selector manual y del visor. El desarrollo adicional del editor institucional requiere estimar su impacto antes de comprometer presupuesto.
+
+### Pruebas que condicionan la integración
+
+| Sprint | Evidencia esperada |
+|---|---|
+| S7 | Crear base vacía con migraciones y verificar claves foráneas. Comprobar sesión, autorización, antifalsificación, límites de fecha colombiana, cortes y rechazo de excepciones contradictorias. |
+| S8 | Dos conexiones a la misma base temporal. Un borrador privado no altera la lectura pública. Un conflicto en el segundo producto revierte el primero. Repetir una operación confirmada no duplica cambios. Restaurar contenido conserva agotados. |
+| S9 | Playwright en dos contextos. Editar precio en un equipo y agotar desde otro. Publicar y confirmar que solo cambia el precio y que se mantiene la selección manual. |
+| S10 | Rechazar fotos inválidas sin perder la anterior. Una retirada oculta también la foto vinculada. No filtrar canales ocultos ni imágenes de borradores a la vista pública. |
+| S11–S12 | Probar copia pública atrasada, caída de API y restauración de base y archivos. Daniel debe poder revisar, publicar y deshacer desde sus dispositivos. |
+
+En S7 incorporar dotnet test en GitHub Actions tras crear el proyecto de pruebas y actualizar la compilación de CI. Mantener los controles existentes. No se considera implementado ningún endpoint comercial por figurar en este plan.
 
 ## Pruebas en navegador
 

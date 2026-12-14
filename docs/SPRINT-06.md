@@ -1,6 +1,6 @@
 # Sprint 6 · Demostración visual
 
-Alcance autorizado el 13 de diciembre de 2026, tareas 1 a 5 del [roadmap](ROADMAP.md). El ensayo con Daniel y la planificación de la API se mantienen para más adelante.
+Cierre local del 13 de diciembre de 2026. Ocho tareas del [roadmap](ROADMAP.md) completadas. La presentación a Daniel queda pendiente.
 
 | Tarea | Objetivo, alcance y dependencias | Criterios |
 |---|---|---|
@@ -113,6 +113,47 @@ El recorrido de los cinco destinos, detalle de producto y ampliación registró 
 
 Para DT-07 se sustituyó el recuento de controles ajenos al pie por Shift+Tab desde el inicio. El cálculo de franja ahora convierte el instante a hora colombiana una sola vez y conserva la consulta por fecha existente. Sin cambios de reglas comerciales.
 
-### Cierre parcial
+### Cierre parcial de T5
 
-Pasaron npm.cmd run lint, npm.cmd run test:unit (38), npm.cmd run build y npm.cmd run test:e2e -- --workers=3 --reporter=dot (116). Las ocho comprobaciones de CLS se repitieron para extraer las anotaciones JSON. Informes locales ignorados por Git en .taste-skill/s6-mobile-final.html, s6-desktop-final.html y s6-cls.json. CI remota no ejecutada. T1 a T5 completadas localmente. T6 a T8 pendientes.
+Pasaron npm.cmd run lint, npm.cmd run test:unit (38), npm.cmd run build y npm.cmd run test:e2e -- --workers=3 --reporter=dot (116). Las ocho comprobaciones de CLS se repitieron para extraer las anotaciones JSON. Informes locales ignorados por Git en .taste-skill/s6-mobile-final.html, s6-desktop-final.html y s6-cls.json. CI remota no ejecutada.
+
+## T6 · Planificación de la Minimal API
+
+Objetivo cumplido en documentación. Partimos de las reglas cubiertas en T2, la revisión de T5 y las operaciones acordadas con Daniel. La implementación y las pruebas operativas quedan para S7–S11. El único endpoint actual sigue siendo GET /api/health.
+
+| Criterio de aceptación | Resultado |
+|---|---|
+| Responsabilidades y transición | [Arquitectura](ARQUITECTURA.md). C# decide qué está publicado, el servicio vigente y las existencias. React mantiene presentación, filtro manual y estados de red. |
+| Persistencia y recuperación | [Modelo](MODELO-DATOS.md). EF Core 10 y SQLite aprobados para una instancia. Relaciones, transacciones, excepciones, archivos, restauración y revisión de alternativas. |
+| Contratos públicos y privados | [Contratos REST](API-CONTRACTS.md). Ejemplos sintéticos, roles, sesión, errores, previsualización, publicación y lotes con control de versión. |
+| Cobertura futura | Matriz de pruebas desde S7 en arquitectura. Separar pruebas de reglas, integración con base real y recorridos de dos dispositivos. |
+
+En la primera revisión de T6 se verificaron 69 enlaces locales, tres ejemplos JSON, la correspondencia de revisión y producto entre ejemplos y la ausencia de entradas repetidas en las tablas de operaciones. git diff --check pasó con avisos de finales de línea. No se recompiló ni se ejecutaron pruebas HTTP porque solo cambió la documentación.
+
+En S7 revisar los requisitos de disco persistente, los límites de fotos y el presupuesto del editor institucional. Definir el intervalo de actualización de disponibilidad antes de S9. No hay nuevas tablas, migraciones ni dependencias.
+
+### Revisión de arquitectura aprobada
+
+Cada decisión incluye sprint de implementación y pruebas de aceptación futuras. Los plazos de retención y los límites de procesamiento son propuestas para validar con el alojamiento y el presupuesto.
+
+| Documento | Decisiones |
+|---|---|
+| [Modelo de datos](MODELO-DATOS.md) | ARQ-01 disponibilidad en borrador, ARQ-03 lectura consistente y ARQ-06 retención. |
+| [Contratos](API-CONTRACTS.md) | ARQ-02 revocación de sesiones, ARQ-07 vida y dependencias, ARQ-08 procesamiento de fotos. |
+| [Arquitectura](ARQUITECTURA.md) | ARQ-04 custodia de claves y ARQ-05 recuperación administrativa. |
+
+## T7 · Ensayo de la demo
+
+Con la compilación de T5 y los límites de T6, recorrer los cinco destinos y los tres borradores legales. El [guion](DEMO-VISUAL.md) identifica los datos pendientes y permite repetir el ensayo. Pasaron cuatro recorridos de Chromium con reloj controlado y seis capturas por ancho. Se verificó la selección manual al mediodía, el cierre, la navegación y la ausencia de peticiones externas y cookies durante el recorrido.
+
+## T8 · Cierre local
+
+Tras T7, reproducir las comprobaciones locales, contrastarlas con el [flujo de CI](../.github/workflows/ci.yml) y asignar los pendientes. Pasaron ESLint, 38 pruebas Vitest, TypeScript, Vite y 120 pruebas Playwright, incluidas las cuatro de T7. Compilación Release de .NET sin errores ni advertencias y GET /api/health con HTTP 200 y status ok. Se reutilizaron dependencias instaladas. Node avisó de la prioridad de FORCE_COLOR sobre NO_COLOR.
+
+GitHub no devolvió ejecuciones de pull_request para f15f315 al consultar la rama. Los cambios locales aún no están cubiertos por CI remota. Queda comprobar el resultado del PR y el bloqueo de integración ante fallos. Ver [deuda técnica](DEUDA-TECNICA.md).
+
+- S7 requiere autorización independiente. Confirmar datos, almacenamiento, acceso y recuperación con el titular.
+- S8 debe probar publicación atómica, concurrencia y retención con SQLite.
+- S9 debe resolver la actualización de existencias y las sesiones revocadas en el editor.
+- S10 debe validar el coste de la edición institucional antes de implementarla y comprobar las cargas de fotos.
+- S11 debe ensayar restauración, recuperación de acceso y fallos de dependencias antes del acceso de S12.

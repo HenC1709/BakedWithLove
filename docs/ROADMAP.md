@@ -1,6 +1,6 @@
 # BakedWithLove · Roadmap
 
-El [Sprint 1](SPRINT-01.md) está cerrado. El [Sprint 2](SPRINT-02.md) se integró mediante el [PR 1](https://github.com/HenC1709/BakedWithLove/pull/1) con CI correcta. Falta comprobar el bloqueo ante fallos en main. El [Sprint 6](SPRINT-06.md) completó localmente T1 y T2, incluidas las pruebas comerciales pendientes del [Sprint 3](SPRINT-03.md).
+El [Sprint 1](SPRINT-01.md) está cerrado. El [Sprint 2](SPRINT-02.md) se integró mediante el [PR 1](https://github.com/HenC1709/BakedWithLove/pull/1) con CI correcta. Falta comprobar el bloqueo ante fallos en main. El [Sprint 6](SPRINT-06.md) completó localmente sus ocho tareas, incluidas las pruebas comerciales pendientes del [Sprint 3](SPRINT-03.md).
 
 ## Calidad y entrega desde el Sprint 2
 
@@ -85,7 +85,7 @@ Ocho tareas completadas localmente. Ver [cierre y comprobaciones](SPRINT-05.md).
 
 ## Sprint 6 · HITO · Demo visual funcional
 
-Avance local de cinco tareas sobre ocho. [Resultados y límites de las validaciones](SPRINT-06.md). Pendientes la planificación de la API, el ensayo y el cierre.
+Cierre local de las ocho tareas. Consultar el [guion de demostración](DEMO-VISUAL.md) y los [resultados y límites](SPRINT-06.md). Pendientes la presentación a Daniel y la validación remota del PR.
 
 1. Registrar la [auditoría y línea base](SPRINT-06.md) y priorizar la [deuda técnica](DEUDA-TECNICA.md).
 2. Automatizar las reglas de horario, excepciones, visibilidad y selección manual en CI.
@@ -99,7 +99,7 @@ Avance local de cinco tareas sobre ocho. [Resultados y límites de las validacio
 ## Sprint 7 · Datos y acceso editorial
 
 1. Inventariar datos aprobados y verificar precios finales en COP con impuestos incluidos.
-2. Definir contratos de producto, galería y contenido editorial.
+2. Validar los [contratos preliminares](API-CONTRACTS.md) de producto, galería y contenido editorial contra el [modelo de datos](MODELO-DATOS.md).
 3. Modelar productos y franjas con relación de muchos a muchos.
 4. Separar disponibilidad, borradores y versiones publicadas.
 5. Modelar horarios habituales y excepciones por fecha.

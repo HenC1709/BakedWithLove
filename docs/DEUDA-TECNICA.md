@@ -9,8 +9,8 @@ Inventario de T1 sobre aa0973f. Las prioridades expresan el riesgo para la demos
 | DT-03 | Alta | Los ensayos del visor de S4 fueron temporales. | Resuelta en T3 con 16 ejecuciones de galería. |
 | DT-04 | Media | S4 registró 28 observaciones de diseño. | Revisadas y clasificadas en [T4](SPRINT-06.md). El informe automático histórico sigue abierto. |
 | DT-05 | Alta | CLS medido puntualmente en S4. | T5 añadió controles permanentes para carta y galería a cuatro anchos. |
-| DT-06 | Media | Las pruebas locales simulan tamaños, no teléfonos físicos ni lectores de pantalla. | S6 T4 y T7, registrar dispositivos realmente probados. |
+| DT-06 | Media | Las pruebas locales simulan tamaños, no teléfonos físicos ni lectores de pantalla. | T4 y T7 cubrieron Chromium emulado. Probar en equipos físicos y con lector real antes de S12. |
 | DT-07 | Media | Dependencia del número de controles en Inicio y conversión duplicada de hora. | Resuelta en T5 con tabulación inversa y una única conversión. |
-| DT-08 | Alta | Datos de muestra separados, pero la carta aún no consume el contrato público. | S6 T6, definir visibilidad y separación del DTO de publicación. |
-| DT-09 | Alta | Solo existe /api/health. Falta definir autoridad para excepciones, conflictos y lotes. | S6 T6, decisiones y casos de aceptación para S7–S10. |
-| DT-10 | Media | El YAML define las comprobaciones. No se ha verificado el bloqueo de un PR fallido. | S6 T8, distinguir evidencia de ejecución y protección de rama. |
+| DT-08 | Alta | La carta aún utiliza datos de muestra. | [Contrato de lectura](API-CONTRACTS.md) definido en T6. Integración y retirada de muestras en S9–S10. |
+| DT-09 | Alta | Solo existe /api/health. | [Modelo](MODELO-DATOS.md) y [pruebas previstas](ARQUITECTURA.md) documentados en T6. Implementación y verificación desde S7. |
+| DT-10 | Media | El YAML define las comprobaciones. No se ha verificado el bloqueo de un PR fallido. | T8 verificó el flujo local. Comprobar CI y protección de main en el próximo PR. |

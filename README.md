@@ -8,7 +8,7 @@ La [galería del Sprint 4](docs/SPRINT-04.md) muestra cuatro fotografías de ref
 
 El [Sprint 5](docs/SPRINT-05.md) incorpora Nuestra historia y Contacto. La trayectoria de 2021 a 2026 tiene espacios reservados para el archivo familiar. La visión 2030 recoge aspiraciones. La ubicación es provisional y los canales siguen sin enlaces hasta recibir los datos oficiales.
 
-El [aviso de consentimiento](docs/PRIVACIDAD-TECNICA.md) permanece oculto porque no hay servicios opcionales configurados. Si los hubiera, se podrá aceptar, rechazar y modificar la preferencia desde el pie. Los tres documentos legales del pie son borradores pendientes de revisión profesional. El [roadmap](docs/ROADMAP.md) prevé una demo visual en el Sprint 6 y acceso de pruebas en el Sprint 12.
+El [aviso de consentimiento](docs/PRIVACIDAD-TECNICA.md) permanece oculto porque no hay servicios opcionales configurados. Si los hubiera, se podrá aceptar, rechazar y modificar la preferencia desde el pie. Los tres documentos legales del pie son borradores pendientes de revisión profesional. El [roadmap](docs/ROADMAP.md) incluye la [demo visual del Sprint 6](docs/DEMO-VISUAL.md) y prevé acceso de pruebas en el Sprint 12.
 
 ## Puesta en marcha en Windows
 
@@ -79,6 +79,7 @@ El [flujo de GitHub Actions](.github/workflows/ci.yml) define trabajos separados
 ## Documentación
 
 - [Arquitectura y entorno local](docs/ARQUITECTURA.md)
+- [Contratos preliminares de la Minimal API](docs/API-CONTRACTS.md) y [diseño de datos aprobado](docs/MODELO-DATOS.md)
 - [Sistema de diseño](docs/DESIGN.md)
 - [Requisitos y propuesta para gestionar la carta](docs/GESTION-CARTA.md)
 - [Plan de 16 sprints](docs/ROADMAP.md)
