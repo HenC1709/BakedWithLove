@@ -10,6 +10,8 @@ export function SiteHeader() {
         <div className="site-links">
           <a className="menu-link" href="#carta">Nuestra carta</a>
           <a className="menu-link" href="#galeria">Galería</a>
+          <a className="menu-link" href="#historia">Nuestra historia</a>
+          <a className="menu-link" href="#contacto">Contacto</a>
         </div>
       </nav>
     </header>

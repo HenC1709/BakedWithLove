@@ -72,14 +72,16 @@ Se aplazan campañas programadas, importación desde Excel y delegación. El MVP
 
 ## Sprint 5 · Historia, contacto y privacidad
 
-1. Preparar Nuestra historia con hitos confirmados de 2021–2026 y una visión 2030 diferenciada.
-2. Preparar Contacto con ubicación, horarios de apertura y canales aprobados por Daniel.
+Ocho tareas completadas localmente. Ver [cierre y comprobaciones](SPRINT-05.md). Los documentos permanecen en borrador.
+
+1. Registrar el [alcance aprobado](SPRINT-05.md) y diseñar la trayectoria familiar y la visión 2030.
+2. Integrar historia, contacto, servicios, horarios y los cinco destinos. Mantener inactivos los canales pendientes.
 3. Inventariar tecnologías.
 4. Bloquear seguimiento opcional por defecto.
-5. Crear banner discreto con aceptar y rechazar.
+5. Mostrar el banner solo si hay una finalidad opcional que requiera autorización. Permitir aceptar y rechazar.
 6. Persistir decisión en localStorage y permitir cambiarla.
 7. Enlazar Política de Privacidad, Política de Cookies y Términos y Condiciones en el pie con borradores identificados.
-8. Probar recarga, rechazo y almacenamiento bloqueado.
+8. Probar ausencia de avisos innecesarios, recarga, rechazo, retirada y almacenamiento bloqueado. Documentar el cierre.
 
 ## Sprint 6 · HITO · Demo visual funcional
 

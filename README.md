@@ -6,7 +6,9 @@ En el [Sprint 3](docs/SPRINT-03.md), Nuestra carta permite consultar 13 producto
 
 La [galería del Sprint 4](docs/SPRINT-04.md) muestra cuatro fotografías de referencia. En Galería puedes filtrar por categoría y abrir una foto. Usa las flechas para pasar a otra, 2× para ampliar y Escape para cerrar.
 
-La historia, el contacto, las políticas legales y la administración de la carta siguen en el [roadmap](docs/ROADMAP.md). El Sprint 6 prevé una demo visual y el Sprint 12, acceso de pruebas para el cliente.
+El [Sprint 5](docs/SPRINT-05.md) incorpora Nuestra historia y Contacto. La trayectoria de 2021 a 2026 tiene espacios reservados para el archivo familiar. La visión 2030 recoge aspiraciones. La ubicación es provisional y los canales siguen sin enlaces hasta recibir los datos oficiales.
+
+El [aviso de consentimiento](docs/PRIVACIDAD-TECNICA.md) permanece oculto porque no hay servicios opcionales configurados. Si los hubiera, se podrá aceptar, rechazar y modificar la preferencia desde el pie. Los tres documentos legales del pie son borradores pendientes de revisión profesional. El [roadmap](docs/ROADMAP.md) prevé una demo visual en el Sprint 6 y acceso de pruebas en el Sprint 12.
 
 ## Puesta en marcha en Windows
 
@@ -49,7 +51,7 @@ npm.cmd run test:e2e
 Set-Location ..
 ```
 
-Playwright inicia una vista previa del último build en el puerto 4173. Déjalo libre y vuelve a compilar después de modificar la interfaz. Repite la instalación del navegador al actualizar Playwright. La suite prueba anchos de 320, 390, 768 y 1440 px, enlaces, teclado y movimiento reducido.
+Playwright inicia la vista previa del último build en 4173 y un servidor de ensayo en 5186 para simular servicios opcionales. Deja ambos puertos libres y vuelve a compilar después de modificar la interfaz. Repite la instalación del navegador al actualizar Playwright. La suite comprueba anchos de 320, 390, 768 y 1440 px, enlaces, teclado, movimiento reducido, preferencias y borradores legales.
 
 ### Backend
 

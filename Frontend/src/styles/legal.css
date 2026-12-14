@@ -1,0 +1,35 @@
+.site-footer nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.25rem;
+}
+
+.legal-page {
+  width: min(68ch, 100% - 2rem);
+  margin: 2rem auto 4rem;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.legal-page h1 {
+  margin: 2.5rem 0 1rem;
+  font-size: clamp(2rem, 5vw, 3.25rem);
+  letter-spacing: -0.04em;
+  line-height: 1.1;
+}
+
+.legal-page .draft {
+  padding: 1rem;
+  background: var(--placeholder);
+  border-inline-start: 4px solid var(--accent);
+}
+
+.legal-page h2 {
+  margin: 2rem 0 0;
+  font-size: 1.35rem;
+  line-height: 1.25;
+}
+
+.legal-page p {
+  margin: 0.5rem 0 1rem;
+}
