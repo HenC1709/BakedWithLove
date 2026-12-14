@@ -8,7 +8,7 @@ La [galería del Sprint 4](docs/SPRINT-04.md) muestra cuatro fotografías de ref
 
 El [Sprint 5](docs/SPRINT-05.md) incorpora Nuestra historia y Contacto. La trayectoria de 2021 a 2026 tiene espacios reservados para el archivo familiar. La visión 2030 recoge aspiraciones. La ubicación es provisional y los canales siguen sin enlaces hasta recibir los datos oficiales.
 
-El [aviso de consentimiento](docs/PRIVACIDAD-TECNICA.md) permanece oculto porque no hay servicios opcionales configurados. Si los hubiera, se podrá aceptar, rechazar y modificar la preferencia desde el pie. Los tres documentos legales del pie son borradores pendientes de revisión profesional. El [roadmap](docs/ROADMAP.md) prevé una demo visual en el Sprint 6 y acceso de pruebas en el Sprint 12.
+El [aviso de consentimiento](docs/PRIVACIDAD-TECNICA.md) permanece oculto porque no hay servicios opcionales configurados. Si los hubiera, se podrá aceptar, rechazar y modificar la preferencia desde el pie. Los tres documentos legales del pie son borradores pendientes de revisión profesional. El [roadmap](docs/ROADMAP.md) incluye la [demo visual del Sprint 6](docs/DEMO-VISUAL.md) y prevé acceso de pruebas en el Sprint 12.
 
 ## Puesta en marcha en Windows
 
@@ -45,13 +45,14 @@ Desde la raíz, instala las dependencias con `npm.cmd --prefix Frontend ci` si t
 ```powershell
 Set-Location .\Frontend
 npm.cmd run lint
+npm.cmd run test:unit
 npm.cmd run build
 npx.cmd playwright install chromium --only-shell
 npm.cmd run test:e2e
 Set-Location ..
 ```
 
-Playwright inicia la vista previa del último build en 4173 y un servidor de ensayo en 5186 para simular servicios opcionales. Deja ambos puertos libres y vuelve a compilar después de modificar la interfaz. Repite la instalación del navegador al actualizar Playwright. La suite comprueba anchos de 320, 390, 768 y 1440 px, enlaces, teclado, movimiento reducido, preferencias y borradores legales.
+Vitest comprueba los horarios y el catálogo sin navegador. Playwright inicia la vista previa del último build en 4173 y un servidor de ensayo en 5186 para simular servicios opcionales y franjas vacías. Deja ambos puertos libres y vuelve a compilar después de modificar la interfaz. Repite la instalación del navegador al actualizar Playwright. La suite comprueba anchos de 320, 390, 768 y 1440 px, enlaces, teclado, movimiento reducido, preferencias y borradores legales.
 
 ### Backend
 
@@ -68,7 +69,7 @@ La prueba inicia su propio proceso en el puerto 5080, valida el estado HTTP y el
 | Ruta | Responsabilidad |
 |---|---|
 | [Frontend/src](Frontend/src/) | React 19, TypeScript, estilos CSS y componentes de Inicio. Vite sirve y compila la aplicación. |
-| [Frontend/tests](Frontend/tests/) | Pruebas de extremo a extremo con Playwright y Chromium. |
+| [Frontend/tests](Frontend/tests/) | Pruebas unitarias en tests/unit con Vitest y recorridos de Playwright con Chromium. |
 | [Backend](Backend/) | Minimal API en C# con ASP.NET Core 10. |
 | [scripts](scripts/) | Comprobación HTTP en PowerShell. |
 | [docs](docs/) | Decisiones, planificación y resultados por sprint. |
@@ -78,8 +79,10 @@ El [flujo de GitHub Actions](.github/workflows/ci.yml) define trabajos separados
 ## Documentación
 
 - [Arquitectura y entorno local](docs/ARQUITECTURA.md)
+- [Contratos preliminares de la Minimal API](docs/API-CONTRACTS.md) y [diseño de datos aprobado](docs/MODELO-DATOS.md)
 - [Sistema de diseño](docs/DESIGN.md)
 - [Requisitos y propuesta para gestionar la carta](docs/GESTION-CARTA.md)
 - [Plan de 16 sprints](docs/ROADMAP.md)
 - [Sprint 1](docs/SPRINT-01.md) y [Sprint 2](docs/SPRINT-02.md)
 - [Validaciones y limitaciones](docs/VALIDACION.md)
+- [Auditoría y pruebas del Sprint 6](docs/SPRINT-06.md) y [deuda técnica](docs/DEUDA-TECNICA.md)

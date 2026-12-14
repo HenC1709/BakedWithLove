@@ -20,7 +20,7 @@
   --line: #d9cfc2;
   --placeholder: #ebe4da;
   --muted: #65584f;
-  --font: Nunito, system-ui, sans-serif;
+  --font: Nunito, Arial, "Liberation Sans", system-ui, sans-serif;
   --unit: 0.5rem;
   --margin: clamp(1rem, 8vw, 7.5rem);
   --measure: 75rem;

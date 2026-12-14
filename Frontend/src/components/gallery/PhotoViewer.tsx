@@ -51,7 +51,7 @@ export function PhotoViewer({ photos, initial, onClose }: Props) {
       {photo.description && <p>{photo.description}</p>}
       <div className="viewer-bar">
         {multiple && <button type="button" onClick={() => move(-1)}>← Anterior</button>}
-        <button type="button" aria-pressed={zoom} aria-label="Zoom doble" onClick={() => setZoom(!zoom)}>
+        <button type="button" aria-pressed={zoom} aria-label="2× · Zoom doble" onClick={() => setZoom(!zoom)}>
           2×
         </button>
         {multiple && <button type="button" onClick={() => move(1)}>Siguiente →</button>}

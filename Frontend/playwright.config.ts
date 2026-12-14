@@ -4,6 +4,7 @@ const baseURL = 'http://127.0.0.1:4173'
 
 export default defineConfig({
   testDir: './tests',
+  testMatch: '**/*.spec.ts',
   forbidOnly: true,
   use: { baseURL, browserName: 'chromium' },
   webServer: [{
@@ -11,7 +12,7 @@ export default defineConfig({
     url: baseURL,
     reuseExistingServer: false,
   }, {
-    // Solo las pruebas de consentimiento sustituyen un módulo en memoria con Vite.
+    // Las pruebas de consentimiento y carta vacía sustituyen datos en memoria con Vite.
     command: 'vite --host 127.0.0.1 --port 5186 --strictPort',
     url: 'http://127.0.0.1:5186',
     reuseExistingServer: false,

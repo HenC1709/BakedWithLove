@@ -1,5 +1,5 @@
 import type { ScheduleExceptions } from '../data/business-hours'
-import { getBusinessHours } from './business-hours'
+import { hoursForDay } from './business-hours'
 import { getRestaurantTime } from './restaurant-time'
 
 export type TimeSlot = 'morning' | 'midday' | 'afternoon'
@@ -9,10 +9,11 @@ export function getActiveSlot(
   instant = new Date(),
   exceptions: ScheduleExceptions = {},
 ): TimeSlot | null {
-  const hours = getBusinessHours(instant, exceptions)
+  const local = getRestaurantTime(instant)
+  const hours = hoursForDay(local, exceptions)
   if (!hours) return null
 
-  const { time } = getRestaurantTime(instant)
+  const { time } = local
   if (time < hours.opens || time >= hours.closes) return null
   if (time < hours.middayStarts) return 'morning'
   if (time < hours.afternoonStarts) return 'midday'

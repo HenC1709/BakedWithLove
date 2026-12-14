@@ -280,3 +280,7 @@ design-taste-frontend devolvió `GATE: FAIL 28 (round 2 of 3)`, con cuatro adver
 La primera ronda detectó un problema de foco. El radio nativo ahora dibuja el fondo y el contorno de foco. En la segunda ronda, overlap-text señaló el radio y su propio texto Mediodía a 390 y 1440 px. La etiqueta se superpone al fondo del control por diseño. Se comprobó su legibilidad en la captura móvil y la selección con ratón y teclado.
 
 Los otros 27 hallazgos corresponden a imágenes, llamadas a la acción, textos, animación, altura y espaciado de secciones, contenedores y líneas divisorias. Se conservaron los marcadores sin fotografías, el título y las divisiones de la referencia. Queda pendiente revisar la composición con contenido definitivo. No se ejecutó una tercera ronda.
+
+## Sprint 6 · Cierre local del 13 de diciembre de 2026
+
+Pasaron lint, 38 pruebas unitarias, compilación de producción y 120 ejecuciones de Chromium con tres trabajadores. En .NET pasaron la compilación Release sin restaurar paquetes y la comprobación HTTP del puerto 5087. El [ensayo](DEMO-VISUAL.md) forma parte de las 120 ejecuciones. Consultar [resultados y pendientes](SPRINT-06.md) para distinguir pruebas locales, CI remota y aceptación del cliente.

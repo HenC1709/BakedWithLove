@@ -28,7 +28,7 @@
   font-size: clamp(1.25rem, 2vw, 1.625rem);
 }
 
-.menu-group span,
+.menu-group header span,
 .menu-group p {
   color: var(--muted);
 }

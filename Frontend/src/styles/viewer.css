@@ -19,6 +19,7 @@ html:has(.viewer[open]) {
 
 .viewer-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
@@ -33,7 +34,7 @@ html:has(.viewer[open]) {
   background: transparent;
   color: var(--accent);
   font: inherit;
-  flex-shrink: 0;
+  max-width: 100%;
 }
 
 .viewer-bar button:hover { text-decoration: underline; }

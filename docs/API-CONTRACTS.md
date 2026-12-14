@@ -1,0 +1,152 @@
+# Contratos preliminares para la Minimal API
+
+Sprint 6, tarea 6. Solo está implementado `GET /api/health` en [Program.cs](../Backend/Program.cs). Devuelve HTTP 200 con `{"status":"ok"}` cuando responde el proceso. No prueba la base de datos. Las rutas siguientes son propuestas para S7–S10, pendientes de validar en pruebas de integración. El prefijo /api conserva el proxy actual de Vite.
+
+## ARQ-07 · Vida y disponibilidad
+
+**Implementación en S7 y verificación operativa en S11.** Conservar GET /api/health como prueba de vida simple con el contrato actual de CI. Planificar GET /api/ready como comprobación interna independiente, sin crearla en S6. Debe verificar en un plazo acotado la apertura y lectura del esquema esperado de SQLite y el acceso al almacenamiento indispensable. Incorporar el volumen de fotos al habilitarlo. No consultar terceros opcionales ni publicar rutas, excepciones o secretos. Una carta vacía no indica por sí sola una dependencia averiada.
+
+**Aceptación.** Con dependencias sanas ambas responden 200. Sin acceso a la base o al volumen obligatorio, la vida conserva 200 y la disponibilidad devuelve 503 con respuesta genérica. Recuperar la dependencia restablece 200 sin reiniciar. Al detener el proceso ninguna responde. El despliegue debe apartar una instancia no preparada sin entrar en un bucle de reinicios.
+
+Referencia de [comprobaciones de salud de ASP.NET Core](https://learn.microsoft.com/en-us/aspnet/core/host-and-deploy/health-checks?view=aspnetcore-10.0).
+
+## Lectura pública
+
+Aplicar ARQ-03 del [modelo de datos](MODELO-DATOS.md). Menu, gallery y site devuelven revisionId, sequence y asOf en cada respuesta. React descarta respuestas antiguas. Si recibe revisiones diferentes al combinar secciones, vuelve a consultar las anteriores antes de mostrarlas juntas. Para un mismo revisionId, una secuencia mayor actualiza la disponibilidad de la carta sin invalidar fotos ni textos. La hora de servicio puede cambiar aunque la secuencia sea idéntica.
+
+| Método y ruta | Resultado previsto |
+|---|---|
+| GET /api/menu | Una ficha por producto publicado, categorías, estado de servicio y horario. Sin filtro incluye todas las franjas aunque esté cerrado. |
+| GET /api/menu?slot=midday | Solo productos asignados a la franja solicitada, incluso fuera de servicio. Admitir morning, midday o afternoon. Vacío válido devuelve 200 con products vacío. |
+| GET /api/gallery | Fotos públicas ordenadas, destacadas primero. Categorías sin contenido omitidas. Filtrar en React sobre ese conjunto. |
+| GET /api/site | Relato, hitos, visión, ubicación, canales públicos y servicios. El horario se obtiene de menu para no duplicar reglas. |
+| GET /api/photos/{id}/{size} | Derivado autorizado para una referencia pública. Tamaños de miniatura y ampliación acordados. No aceptar rutas de disco del cliente. |
+
+La primera consulta de React pedirá la carta completa. Para unas 45 fichas evita una llamada en cada pulsación. La API determina la fecha, la apertura y la franja oficial. El cliente conserva el filtro manual y usa las asignaciones recibidas para presentar los resultados. Al recuperar visibilidad o llegar a nextChangeAt se actualiza el servicio, sin sustituir una elección manual. Revalidar también los datos de inventario periódicamente mientras la carta esté visible. Acordar el intervalo en S9 según el desfase aceptable.
+
+### Ejemplo de respuesta de menu
+
+Datos sintéticos reducidos para pruebas. En producción weeklyHours tendrá siete entradas. Los horarios especiales de hoy se reflejan en today. nextChangeAt indica el próximo cambio efectivo de franja, apertura, cierre o fecha. Si está cerrado, isOpen es false y activeSlot es null.
+
+```json
+{
+  "revisionId": "r7",
+  "sequence": 23,
+  "asOf": "2026-12-15T16:29:55Z",
+  "service": {
+    "timeZone": "America/Bogota",
+    "localDate": "2026-12-15",
+    "isOpen": true,
+    "activeSlot": "morning",
+    "nextChangeAt": "2026-12-15T16:30:00Z",
+    "today": { "opens": "08:00", "closes": "19:00", "middayStarts": "11:30", "afternoonStarts": "15:00" },
+    "weeklyHours": [{ "weekday": 2, "opens": "08:00", "closes": "19:00" }]
+  },
+  "categories": [{ "id": "drinks", "name": "Bebidas" }],
+  "products": [{
+    "id": "p1",
+    "name": "Ficha de prueba",
+    "category": "drinks",
+    "description": "Ejemplo técnico",
+    "priceCop": 1,
+    "slots": ["morning", "midday"],
+    "availability": "soldOut",
+    "photo": null
+  }]
+}
+```
+
+Usar JSON camelCase, fechas comerciales YYYY-MM-DD, horas HH:mm y sellos UTC. weekday sigue el índice de [weeklyHours](../Frontend/src/data/business-hours.ts), domingo 0 y lunes 1. Un día cerrado se representa con horas nulas. Una foto contiene id, alt, thumbnailUrl y fullUrl. No exponer rutas internas, autores ni estados editoriales. Ingredientes, alérgenos y opciones dietéticas se omiten si se desconocen. Una foto de galería añade category, featured y opcionalmente title y description. Un hito incluye id, year, title, text y photo opcional.
+
+## Sesión privada y permisos
+
+Propuesta para el panel bajo el mismo origen HTTPS. Usar Identity con sesión por cookie HttpOnly, Secure y SameSite adecuada al despliegue. No guardar credenciales ni tokens de sesión en localStorage. La sesión administrativa es independiente de las preferencias opcionales del visitante. Actualizar el inventario de privacidad antes de activar el editor.
+
+| Método y ruta | Resultado previsto |
+|---|---|
+| GET /api/auth/antiforgery | Obtener el token para la cabecera X-CSRF-TOKEN desde el editor. Renovar tras autenticar. |
+| POST /api/auth/login | Inicio de sesión de Daniel, error genérico y límite de intentos. Sin registro público. |
+| GET /api/auth/session | Identidad y capacidades autorizadas o 401. |
+| POST /api/auth/logout | Invalidar sesión y responder 204. |
+
+Validar antifalsificación en operaciones de escritura, incluido inicio y cierre de sesión. Comprobar en el servidor permisos de edición, publicación y disponibilidad. Inicialmente solo Daniel los tiene. Aprovisionar la cuenta fuera del repositorio. Respuestas privadas y vista previa con Cache-Control: no-store. Referencias de [Identity](https://learn.microsoft.com/en-us/aspnet/core/security/authentication/identity?view=aspnetcore-10.0) y [protección antifalsificación](https://learn.microsoft.com/en-us/aspnet/core/security/anti-request-forgery?view=aspnetcore-10.0).
+
+## ARQ-02 · Revocación de sesiones y permisos
+
+**Implementación en S7, comprobaciones de escritura en S8 y gestión de sesión en React en S9.** Al desactivar una cuenta o reducir permisos, actualizar el sello de seguridad de Identity en la misma transacción. Validar cuenta habilitada, sello y permisos vigentes en cada petición privada, sin depender solo del vencimiento de la cookie ni de una validación periódica. Con un editor inicial, esta consulta adicional es asumible. Invalidar la autenticación obsoleta y limpiar la cookie. Verificar de nuevo la autorización dentro de la transacción de escritura antes de confirmar cambios. Si no se puede validar, denegar la operación.
+
+**Aceptación.** Abrir sesiones en teléfono y computador. Tras desactivar la cuenta, ambas reciben 401 en la siguiente petición privada. Tras retirar el permiso de publicar, las sesiones antiguas dejan de ser válidas y una sesión nueva sin ese permiso recibe 403 al publicar. Probar una escritura concurrente con la revocación. Ningún cambio puede confirmarse con permisos revocados previamente. La carta pública sigue accesible.
+
+Referencia de [validación de identidad en cookies de ASP.NET Core](https://learn.microsoft.com/en-us/aspnet/core/security/authentication/cookie?view=aspnetcore-10.0).
+
+## Operaciones privadas
+
+Rutas relativas a **/api/admin**. La API genera identificadores. Las mutaciones de negocio incluyen operationId único en el cuerpo o en un campo multipart. Comprobar operación y autor antes de reintentar. El mismo id con contenido idéntico devuelve el resultado previo y reutilizarlo para otro contenido devuelve 409. Registrar el éxito en la misma transacción que el cambio. Aplicar la ventana de siete días de ARQ-06. Si se desconoce el resultado y ya no hay registro, nunca inferir que la operación falló. Si se corta la conexión, consultar la operación y reconciliar la versión antes de repetir.
+
+| Método y ruta | Intención y condiciones |
+|---|---|
+| GET /draft | Obtener borrador activo, baseRevisionId y draftVersion. Sin borrador, 404. |
+| POST /draft | Crear desde la publicación actual o desde sourceRevisionId para restaurar. Si ya existe un borrador, 409. |
+| POST /draft/discard | Descartar tras confirmar id y versión. Mantener intacta la publicación. |
+| POST /draft/products | Alta con draftVersion, ficha e initialAvailability explícita según ARQ-01. Devolver productId y nueva versión. |
+| PUT /draft/products/{id} | Reemplazar datos editoriales y franjas, con initialAvailability solo para altas nunca publicadas. |
+| PATCH /draft/products/{id}/visibility | Marcar included o retired en borrador. La reaparición exige publicar. |
+| PUT /draft/schedule | Reemplazar semana y lista de excepciones validadas. |
+| PUT /draft/gallery | Guardar orden, títulos, descripciones, destacados y referencias a fotos validadas. |
+| PUT /draft/site | Guardar historia, visión y canales visibles u ocultos. Sujeto a estimación editorial. |
+| POST /photos | Recibir multipart, validar y devolver referencia privada a la foto preparada. |
+| GET /photos/{id}/{size} | Servir para revisión una foto autorizada del borrador sin habilitar su ruta pública. |
+| GET /draft/preview | Vista previa privada, diferencias, baseRevisionId y draftVersion revisadas. |
+| POST /publications | Publicar únicamente la base y versión revisadas. Devolver nueva revisión y secuencia. |
+| GET /publications | Historial de revisiones recuperables, autor y fecha. |
+| GET /availability | Listar productos publicados con revisionId, nombre, disponibilidad y stockVersion. |
+| POST /availability/batches | Aplicar un lote íntegro con revisión y versiones esperadas. Devolver batchId y versiones resultantes. |
+| POST /availability/batches/{id}/undo | Deshacer el lote completo si sus versiones siguen vigentes. |
+| GET /operations/{id} | Consultar resultado de una operación del usuario autorizado. |
+
+Cada escritura sobre un borrador existente requiere su id y versión actual. Responder con la versión nueva. Antes de publicar, validar de nuevo la revisión base y todos los datos. Nombre, categoría, descripción, precio final en COP y al menos una franja son obligatorios para una ficha incluida. Nunca enviar el borrador completo para cambiar existencias.
+
+### ARQ-08 · Fotografías y metadatos
+
+**Implementación en S10, dimensionamiento en S7 y prueba de recursos en S11.** Límites iniciales propuestos por archivo para el MVP. Ajustar con muestras reales y memoria del servidor antes de habilitar cargas. Un archivo por petición, hasta 10 MiB de contenido, 16 millones de píxeles y 6000 px por lado. Aceptar JPEG, PNG o WebP estáticos. Aplicar límites de transporte con margen para multipart y verificar el tamaño real durante la lectura. Comprobar firma, formato decodificado y dimensiones antes de reservar el mapa de píxeles completo. Rechazar animaciones y archivos dañados.
+
+Procesar una imagen a la vez por instancia, con presupuesto inicial de 15 segundos y 256 MiB para el trabajo. Rechazar o cancelar cuando se excedan límites. Aplicar orientación y convertir a sRGB antes de recodificar los derivados. Eliminar EXIF, GPS, IPTC, XMP, comentarios y miniaturas incrustadas. Nunca servir el archivo original. Conservar solo la copia saneada y los derivados necesarios. Limpiar temporales ante éxito, interrupción o error.
+
+**Aceptación.** Probar el límite exacto y un byte adicional (413), exceso de píxeles, falsa extensión, archivo truncado y animación (422). Verificar con un lector de metadatos que la orientación visible se conserva y que el archivo procesado y sus derivados carecen de ubicación, autor y dispositivo. Simular tiempo agotado y dos cargas simultáneas. La anterior sigue publicada si falla la sustitución y no quedan temporales expuestos.
+
+Referencia de [OWASP para carga de archivos](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html).
+
+### Ejemplo de lote desde el teléfono
+
+Tras mostrar nombres y cantidad, Daniel confirma una vez. Estos identificadores son de prueba.
+
+```json
+{
+  "operationId": "d32c020d-397d-43cb-b8c5-0463c950bfd2",
+  "revisionId": "r7",
+  "availability": "soldOut",
+  "items": [
+    { "productId": "p3", "stockVersion": 4 },
+    { "productId": "p2", "stockVersion": 9 }
+  ]
+}
+```
+
+### Errores
+
+Usar ProblemDetails con código estable. 400 para formato inválido, 401 sin sesión, 403 sin permiso, 404 recurso ausente o no público, 409 conflicto de versiones, 413 archivo demasiado grande, 422 reglas comerciales incumplidas y 503 cuando no se pueda obtener una publicación válida. Un filtro válido sin resultados no constituye un fallo de disponibilidad. No devolver excepciones internas ni secretos.
+
+```json
+{
+  "status": 409,
+  "title": "La disponibilidad cambió en otro dispositivo.",
+  "code": "stock_conflict",
+  "conflictingProductIds": ["p2"]
+}
+```
+
+En este ejemplo tampoco cambia p3. Actualizar la lista, presentar diferencias y pedir una nueva confirmación. Para fechas duplicadas, devolver 422 e identificar las posiciones de la lista afectadas antes de construir el calendario.
+
+### Contingencia
+
+La copia estática de la última carta pública se servirá independientemente de la API en S11. Incluir sequence y asOf. Si la API falla, indicar que la copia puede estar desactualizada y permitir consulta manual de toda la carta sin mostrar una franja antigua como actual. Sin copia válida, mostrar indisponibilidad y reintento. Nunca recurrir a las fichas de demostración en producción.
