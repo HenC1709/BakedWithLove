@@ -25,13 +25,22 @@ test('la presentación cabe en el ancho disponible', async ({ page }) => {
   await expect(page.getByRole('contentinfo')).toBeVisible()
 })
 
+test('con texto al 200 % se mantienen la página y el visor dentro del ancho', async ({ page }) => {
+  await page.evaluate(() => { document.documentElement.style.fontSize = '200%' })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  await page.locator('.expand-photo').first().click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toBeVisible()
+  expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+})
+
 for (const [index, { name, target }] of links.entries()) {
   test(`Tab y Enter llevan de «${name}» a ${target}`, async ({ page }) => {
-    const details = await page.locator('.product summary').count()
-    const galleryControls = await page.locator('#galeria button:visible').count()
-    const legalLinks = await page.locator('footer nav a').count()
-    const steps = index + 1 + (target === '#cabecera' ? 2 + details + galleryControls + legalLinks : 0)
-    for (let step = 0; step < steps; step++) await page.keyboard.press('Tab')
+    if (target === '#cabecera') {
+      await page.keyboard.press('Shift+Tab')
+    } else {
+      for (let step = 0; step <= index; step++) await page.keyboard.press('Tab')
+    }
 
     const link = page.getByRole('link', { name, exact: true })
     await expect(link).toBeFocused()

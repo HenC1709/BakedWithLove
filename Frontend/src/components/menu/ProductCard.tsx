@@ -23,8 +23,9 @@ export function ProductCard({ product }: { product: CardProduct }) {
       <div className="product-info">
         <h4>{name}</h4>
         {priceCop !== undefined && (
-          <strong className="price" aria-label={pesos.format(priceCop) + ' pesos colombianos'}>
-            ${pesos.format(priceCop)}
+          <strong className="price">
+            <span aria-hidden="true">${pesos.format(priceCop)}</span>
+            <span className="sr-only">{pesos.format(priceCop)} pesos colombianos</span>
           </strong>
         )}
       </div>

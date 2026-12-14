@@ -17,7 +17,12 @@ async function simulate(page: Page) {
         start() {
           state.starts = String(Number(state.starts) + 1)
           state.active = 'yes'
-          return () => { state.active = 'no' }
+          const probe = event => event.detail.push(fetch('/ensayo-local'))
+          window.addEventListener('probe', probe)
+          return () => {
+            window.removeEventListener('probe', probe)
+            state.active = 'no'
+          }
         }
       }]
     `,
@@ -72,6 +77,34 @@ test('aceptar persiste y retirar detiene el servicio incluso tras recargar', asy
   await page.reload()
   await expect(page.locator('#preferences')).toBeVisible()
   await expect(page.locator('html')).toHaveAttribute('data-starts', '0')
+})
+
+test('solo se permite la petición simulada entre aceptación y retirada', async ({ page }) => {
+  let requests = 0
+  await page.route('**/ensayo-local', route => {
+    requests++
+    return route.fulfill({ status: 204 })
+  })
+  async function probe(expected: number) {
+    await page.evaluate(async () => {
+      const pending: Promise<Response>[] = []
+      window.dispatchEvent(new CustomEvent('probe', { detail: pending }))
+      await Promise.all(pending)
+    })
+    expect(requests).toBe(expected)
+  }
+  await simulate(page)
+  await probe(0)
+  await page.getByRole('button', { name: 'Rechazar' }).click()
+  await probe(0)
+  await page.locator('#preferences').click()
+  await page.getByRole('button', { name: 'Aceptar' }).click()
+  await expect(page.locator('html')).toHaveAttribute('data-active', 'yes')
+  await probe(1)
+  await page.locator('#preferences').click()
+  await page.getByRole('button', { name: 'Retirar permiso' }).click()
+  await expect(page.locator('html')).toHaveAttribute('data-active', 'no')
+  await probe(1)
 })
 
 test('sin almacenamiento la carta funciona y el permiso no se activa', async ({ page }) => {

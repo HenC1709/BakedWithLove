@@ -30,7 +30,7 @@ Abrir [Inicio](http://127.0.0.1:5173/). Comparar [salud directa](http://127.0.0.
 
 ## Pruebas en navegador
 
-El segundo servidor de Playwright usa Vite en 5186 para sustituir la configuración de servicios en memoria únicamente durante los ensayos de consentimiento. La compilación pública no incluye ese servicio de prueba.
+El segundo servidor de Playwright usa Vite en 5186 para sustituir en memoria servicios opcionales o datos de carta durante los ensayos de consentimiento y franja vacía. La compilación pública no incluye esas simulaciones. Las reglas comerciales se prueban aparte con Vitest en Node mediante npm.cmd run test:unit.
 
 La [suite de Inicio](../Frontend/tests/inicio.spec.ts) usa @playwright/test como dependencia de desarrollo. Ejecuta el build de producción con Vite Preview en el puerto 4173. Playwright inicia y detiene el servidor. El cliente compilado no incluye el navegador ni el código de pruebas. Consultar el [README](../README.md#pruebas-locales) para instalar Chromium y ejecutar las mismas comprobaciones en Windows.
 

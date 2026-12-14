@@ -74,3 +74,8 @@
   .story li { grid-template-columns: 19% 1fr 22%; gap: 4%; }
   .story header, .vision { grid-template-columns: 37% 1fr; gap: 6%; }
 }
+
+@container (width < 16rem) {
+  .story li { grid-template-columns: minmax(0, 1fr); }
+  .story .photo-frame { grid-area: auto; }
+}

@@ -23,6 +23,7 @@ body {
 }
 
 .site {
+  grid-template-columns: minmax(0, 1fr);
   width: min(var(--measure), 100% - 2 * var(--margin));
   min-height: 100svh;
   margin-inline: auto;
@@ -32,6 +33,17 @@ body {
   gap: calc(4 * var(--unit));
   overflow-wrap: anywhere;
 }
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.site > main { container-type: inline-size; }
 
 .site-header nav,
 .site-footer {

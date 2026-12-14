@@ -3,9 +3,13 @@ import { getRestaurantTime } from './restaurant-time'
 
 const clockFormat = /^([01]\d|2[0-3]):[0-5]\d$/
 
-/* Devuelve los límites del día colombiano. Los cortes pueden quedar fuera de una jornada reducida. */
+/** Permite consultar un instante directamente sin conocer la zona horaria del visitante. */
 export function getBusinessHours(instant: Date, exceptions: ScheduleExceptions = {}) {
-  const { date, weekday } = getRestaurantTime(instant)
+  return hoursForDay(getRestaurantTime(instant), exceptions)
+}
+
+/** Los cortes pueden quedar fuera de una jornada reducida. */
+export function hoursForDay({ date, weekday }: ReturnType<typeof getRestaurantTime>, exceptions: ScheduleExceptions) {
   const special = exceptions[date]
   if (special === null) return null
 

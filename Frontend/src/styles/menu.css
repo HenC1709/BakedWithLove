@@ -164,3 +164,11 @@
     font-size: clamp(0.8125rem, 3.65vw, 1rem);
   }
 }
+
+@container (width < 18rem) {
+  .slot-selector { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@container (width < 11rem) {
+  .slot-selector { grid-template-columns: 1fr; }
+}

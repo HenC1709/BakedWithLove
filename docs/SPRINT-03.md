@@ -1,6 +1,6 @@
 # Sprint 3 · Carta por horarios
 
-Tareas 1 a 7 implementadas y verificadas localmente. Queda T8. La propuesta visual de Henry se aplica a la selección preliminar de Daniel. Ver [validación](VALIDACION.md).
+Tareas 1 a 7 implementadas y verificadas localmente. T8 se retomó en [S6 T2](SPRINT-06.md). La propuesta visual de Henry se aplica a la selección preliminar de Daniel. Ver [validación](VALIDACION.md).
 
 ## Horario semanal confirmado
 
@@ -114,4 +114,4 @@ La elección de diseño de T5 sigue abierta. No se modificaron componentes, esti
 
 [MenuGroups](../Frontend/src/components/menu/MenuGroups.tsx) organiza la muestra por contexto. La agrupación puede variar entre filtros y debe reemplazarse por la clasificación comercial al recibirla. [ProductCard](../Frontend/src/components/menu/ProductCard.tsx) acepta descripción, foto, precio formateado y disponibilidad opcionales. Los nombres y franjas proceden de Daniel. Las barras neutras reservan el espacio para precios pendientes. La etiqueta Agotado solo se muestra cuando el estado está confirmado. No se han publicado precios ni agotados ficticios.
 
-Queda para T8 integrar pruebas permanentes del reloj y los filtros con Vitest y Playwright. El recorrido de navegación de Inicio ya contempla la carta.
+El [Sprint 6](SPRINT-06.md) incorporó las pruebas permanentes de T8 sobre horario, excepciones, selección manual y franja vacía. Se verificaron localmente y se incluyeron en el flujo de CI.

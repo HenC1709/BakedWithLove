@@ -1,6 +1,6 @@
 # BakedWithLove · Roadmap
 
-El [Sprint 1](SPRINT-01.md) está cerrado. El [Sprint 2](SPRINT-02.md) se integró mediante el [PR 1](https://github.com/HenC1709/BakedWithLove/pull/1) con CI correcta. Falta comprobar el bloqueo ante fallos en main. En el [Sprint 3](SPRINT-03.md) se completaron las tareas 1 a 7. La maqueta de tarjetas se adelantó por la referencia de diseño. Queda la revisión e integración de pruebas de T8.
+El [Sprint 1](SPRINT-01.md) está cerrado. El [Sprint 2](SPRINT-02.md) se integró mediante el [PR 1](https://github.com/HenC1709/BakedWithLove/pull/1) con CI correcta. Falta comprobar el bloqueo ante fallos en main. El [Sprint 6](SPRINT-06.md) completó localmente T1 y T2, incluidas las pruebas comerciales pendientes del [Sprint 3](SPRINT-03.md).
 
 ## Calidad y entrega desde el Sprint 2
 
@@ -10,7 +10,7 @@ En cada sprint se reserva tiempo antes del cierre para revisar el código tocado
 |---|---|---|
 | S2 | GitHub Actions | Instalar con npm ci, ejecutar ESLint, compilar TypeScript, Vite y .NET Release, levantar la API y verificar el estado y JSON de /api/health. |
 | S2 | Playwright | Comprobar navegación, salto al contenido, foco y desbordamiento en móvil y escritorio. |
-| S3 | Vitest | Probar selección de franja, límites horarios y ausencia de datos en el cliente. |
+| S6 T2 | Vitest | Probar selección de franja, límites horarios y ausencia de datos en el cliente. |
 | S4 a S6 | Playwright | Ampliar el recorrido con dimensiones antes y después de la carga, consentimiento, rechazo, recarga, bloqueo de rastreo y demo completa. |
 | S7 a S9 | xUnit y WebApplicationFactory | Probar validación de cambios, permisos de publicación, reglas horarias y respuestas HTTP. Verificar la integración desde Playwright. |
 | S10 en adelante | xUnit y Playwright | Rechazar cambios de contenido inválidos y verificar que una publicación autorizada aparece en la carta. |
@@ -85,14 +85,16 @@ Ocho tareas completadas localmente. Ver [cierre y comprobaciones](SPRINT-05.md).
 
 ## Sprint 6 · HITO · Demo visual funcional
 
-1. Recorrer los cinco destinos y las franjas. Registrar los que falten por contenido pendiente.
-2. Recorrer carta y galería simuladas.
-3. Revisar historia y visión con huecos declarados.
-4. Comprobar los tres destinos legales.
-5. Inspeccionar red antes y después del consentimiento.
-6. Probar teclado y movimiento reducido.
-7. Verificar móvil y CLS.
-8. Registrar demo reproducible y pendientes.
+Avance local de cinco tareas sobre ocho. [Resultados y límites de las validaciones](SPRINT-06.md). Pendientes la planificación de la API, el ensayo y el cierre.
+
+1. Registrar la [auditoría y línea base](SPRINT-06.md) y priorizar la [deuda técnica](DEUDA-TECNICA.md).
+2. Automatizar las reglas de horario, excepciones, visibilidad y selección manual en CI.
+3. Automatizar la galería, sus filtros, el visor, el zoom y el retorno del foco.
+4. Revisar los cinco destinos, teclado, movimiento reducido, accesibilidad y diseño adaptable.
+5. Medir rendimiento y CLS, inspeccionar red y consentimiento, refactorizar según evidencia.
+6. Planificar contratos, datos, publicación y pruebas de la Minimal API sin implementar el backend comercial.
+7. Ensayar la demo de carta, galería, historia, visión, contacto y tres borradores legales. Declarar datos pendientes.
+8. Documentar el recorrido reproducible, validaciones de CI y pendientes para S7–S10.
 
 ## Sprint 7 · Datos y acceso editorial
 
