@@ -1,53 +1,68 @@
 import { expect, test } from '@playwright/test'
+import { installProbe, sessionMax } from './cls-observer'
 
 for (const section of ['carta', 'galeria']) {
   test(`CLS durante la carga de ${section} con imágenes retenidas`, async ({ page }, testInfo) => {
     await page.clock.setFixedTime(new Date('2026-12-15T17:00:00Z'))
+    await page.addInitScript({ content: installProbe })
     let release!: () => void
     const held = new Promise<void>(resolve => { release = resolve })
+    const intercepted = new Set<string>()
     await page.route('**/*.webp', async route => {
+      intercepted.add(route.request().url())
       await held
       await route.continue()
     })
     await page.goto('/#' + section, { waitUntil: 'domcontentloaded' })
     const frame = page.locator('#' + section + ' .photo-frame:has(img)').first()
+    const image = frame.locator('img')
+    const candidates = () => image.evaluate((img: HTMLImageElement) => [
+      img.src, ...img.srcset.split(',').filter(Boolean)
+        .map(part => new URL(part.trim().split(' ')[0], location.href).href),
+    ])
+    const snapshot = () => image.evaluate((img: HTMLImageElement) => ({
+      src: img.currentSrc || img.src, complete: img.complete, width: img.naturalWidth,
+      frame: img.parentElement!.getBoundingClientRect().toJSON(),
+      time: performance.now(), scrollY,
+    }))
+    let before, blocked
     try {
-      await page.evaluate(() => document.fonts.ready)
+      await frame.waitFor({ state: 'attached' })
+      await page.evaluate(async () => {
+        window.clsProbe.mark('mounted')
+        await document.fonts.ready
+        window.clsProbe.mark('fonts-ready')
+      })
       await frame.scrollIntoViewIfNeeded()
       await expect(frame.locator('.photo-skeleton')).toBeInViewport()
+      const urls = await candidates()
+      await expect.poll(() => urls.some(url => intercepted.has(url))).toBe(true)
+      before = await snapshot()
+      blocked = [...intercepted]
+      expect(before.complete).toBe(false)
+      await page.evaluate(() => window.clsProbe.mark('release'))
     } finally {
       release()
     }
-    await expect(frame.locator('img')).toHaveCSS('opacity', '1')
-
-    const cls = await page.evaluate(async () => {
-      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-      type Shift = PerformanceEntry & { hadRecentInput: boolean; value: number }
-      const shifts = await new Promise<Shift[]>(resolve => {
-        const entries: Shift[] = []
-        const observer = new PerformanceObserver(list => entries.push(...list.getEntries() as Shift[]))
-        observer.observe({ type: 'layout-shift', buffered: true })
-        requestAnimationFrame(() => {
-          entries.push(...observer.takeRecords() as Shift[])
-          observer.disconnect()
-          resolve(entries)
-        })
-      })
-      // Máxima suma en ventanas de hasta 5 s, separadas por pausas de al menos 1 s.
-      let start = 0, last = 0, sum = 0, max = 0
-      for (const { hadRecentInput, startTime, value } of shifts) {
-        if (hadRecentInput) continue
-        if (!sum || startTime - last >= 1000 || startTime - start >= 5000) {
-          start = startTime
-          sum = 0
-        }
-        last = startTime
-        sum += value
-        max = Math.max(max, sum)
-      }
-      return max
+    await expect(image).toHaveCSS('opacity', '1')
+    const after = await snapshot()
+    const report = await page.evaluate(async () => {
+      window.clsProbe.mark('visible')
+      await new Promise(resolve => requestAnimationFrame(() =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve))))
+      return window.clsProbe.finish()
+    })
+    const cls = sessionMax(report.shifts)
+    const details = { section, project: testInfo.project.name, cls, blocked, before, after, ...report }
+    await testInfo.attach('cls-' + section, {
+      body: JSON.stringify(details, null, 2), contentType: 'application/json',
     })
     testInfo.annotations.push({ type: 'CLS', description: String(cls) })
+    expect(blocked).toContain(after.src)
+    expect(before.width).toBe(0)
+    expect(after.width).toBeGreaterThan(0)
+    expect(after.frame.width).toBe(before.frame.width)
+    expect(after.frame.height).toBe(before.frame.height)
     expect(cls).toBeLessThanOrEqual(0.1)
   })
 }
