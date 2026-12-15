@@ -9,25 +9,33 @@ public sealed class BusinessSchedule
     private readonly Dictionary<DayOfWeek, ServiceDay> week = [];
     private readonly Dictionary<DateOnly, ServiceDay> exceptions = [];
 
+    // Conservar los campos heredados como nulos permite recalcularlos si cambia la semana.
+    public IReadOnlyList<WeeklyDay> WeeklyHours { get; }
+    public IReadOnlyList<SpecialDay> SpecialDays { get; }
+    public TimeOnly MiddayStarts { get; }
+    public TimeOnly AfternoonStarts { get; }
+
     public BusinessSchedule(IEnumerable<WeeklyDay> weeklyHours, string middayStarts,
         string afternoonStarts, IEnumerable<SpecialDay> specialDays)
     {
-        var midday = ParseTime(middayStarts);
-        var afternoon = ParseTime(afternoonStarts);
-        if (midday >= afternoon) throw new ArgumentException("Cortes desordenados.");
+        MiddayStarts = ParseTime(middayStarts);
+        AfternoonStarts = ParseTime(afternoonStarts);
+        if (MiddayStarts >= AfternoonStarts) throw new ArgumentException("Cortes desordenados.");
 
-        foreach (var day in weeklyHours)
+        WeeklyHours = Array.AsReadOnly(weeklyHours.ToArray());
+        SpecialDays = Array.AsReadOnly(specialDays.ToArray());
+        foreach (var day in WeeklyHours)
         {
             if (!Enum.IsDefined(day.Weekday) || week.ContainsKey(day.Weekday))
                 throw new ArgumentException("Día semanal inválido o repetido.", nameof(weeklyHours));
             week.Add(day.Weekday, day.Opens is null && day.Closes is null
                 ? new ServiceDay(false, null, null, null, null)
-                : OpenDay(false, ParseTime(day.Opens), ParseTime(day.Closes), midday, afternoon));
+                : OpenDay(false, ParseTime(day.Opens), ParseTime(day.Closes), MiddayStarts, AfternoonStarts));
         }
         if (week.Count != 7) throw new ArgumentException("La semana debe incluir siete días.", nameof(weeklyHours));
 
         var index = 0;
-        foreach (var day in specialDays)
+        foreach (var day in SpecialDays)
         {
             var path = $"exceptions[{index}]";
             if (!DateOnly.TryParseExact(day.LocalDate, "yyyy-MM-dd", CultureInfo.InvariantCulture,
@@ -50,8 +58,8 @@ public sealed class BusinessSchedule
                 resolved = OpenDay(true,
                     hasHours ? ParseTime(day.Opens) : usual.Opens!.Value,
                     hasHours ? ParseTime(day.Closes) : usual.Closes!.Value,
-                    day.MiddayStarts is null ? midday : ParseTime(day.MiddayStarts),
-                    day.AfternoonStarts is null ? afternoon : ParseTime(day.AfternoonStarts));
+                    day.MiddayStarts is null ? MiddayStarts : ParseTime(day.MiddayStarts),
+                    day.AfternoonStarts is null ? AfternoonStarts : ParseTime(day.AfternoonStarts));
             }
             exceptions.Add(date, resolved);
             index++;

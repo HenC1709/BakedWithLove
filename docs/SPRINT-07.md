@@ -87,3 +87,39 @@ Usar las franjas de T03 y el contrato T02 para determinar fecha, jornada efectiv
 - dotnet format whitespace --verify-no-changes --no-restore en ambos proyectos, sin diferencias. GET /api/health en 5087 respondió 200 con status ok. Vitest 41/41.
 - El frontend no cambió. No se repitieron Playwright, ESLint ni la compilación web. CI remota pendiente. Las pruebas de xUnit se añadirán al flujo en T08.
 - T01 a T05 completas en su alcance técnico. No se han creado migraciones, cuentas ni rutas comerciales. Falta guardar el modelo y verificar restricciones reales en T06, proteger el acceso en T07 e integrar las pruebas HTTP en T08.
+
+## T06 · Persistencia · avance A a C
+
+Alcance aprobado el 14 de diciembre de 2026 tras el commit 26c2951. A configura EF Core 10 y verifica SQLite. B fija las relaciones y protege el historial. Dependen del dominio y contratos anteriores. El [modelo relacional](MODELO-DATOS.md) recoge restricciones, índices y eliminaciones. La [arquitectura](ARQUITECTURA.md) detalla conexión y respaldo con WAL.
+
+| ID | Prioridad | Criterio | Responsable | Estado y evidencia |
+|---|---|---|---|---|
+| PER-01 | Alta | Única fila de SiteState | B, D | Verificado en B. PK, CHECK, semilla y disparadores. OnlyTechnicalRowsExistAndStateCannotBeDuplicatedOrRemoved. Revalidar tras migrar. |
+| PER-02 | Alta | Borrados explícitos | B | Verificado. Las 12 FK tienen política explícita. Pruebas de cascada, restricción y rechazo de borrado con puntero rastreado. |
+| PER-03 | Alta | Inmutabilidad de revisiones publicadas | B, D | SQL y EF protegidos en el esquema temporal. PublishedRowsAreProtectedEvenWhenBypassingChangeTracking y PhotoReferencedByPublishedContentCannotBeReplaced. D instalará las protecciones en la migración. |
+| PER-04 | Alta | Reconstrucción fiel del dominio | C, F | Verificado en C mediante [seis pruebas](../Backend.Tests/Data/RevisionRoundTripTests.cs) con SQLite temporal. F deberá repetir sobre el esquema migrado. |
+| PER-05 | Alta | Incremento atómico de Sequence | B, E, F | Estrategia documentada en el modelo. E probará escritores simultáneos y rollback. Pendiente demostrar que no se pierden incrementos. |
+| PER-06 | Alta | Configuración efectiva por archivo, conexión y comando | A | Verificado por IndependentConnectionsEnforceStoragePolicy. StaleTokenAndBusyWriterAreDifferentFailures distingue conflicto de EF y SQLITE_BUSY. |
+| PER-07 | Media | Evitar entidades duplicadas | B | Revisado en el modelo. Se reutilizan Availability, WeeklyDay y SpecialDay. La ficha relacional separa las asignaciones del conjunto inmutable. |
+| PER-08 | Media | Justificar índices | B, F | Ocho índices explícitos con finalidad documentada. SchemaHasOnlyThePlannedIndexesAndRelations comprueba recuentos y claves foráneas. F revisará planes con las consultas disponibles. |
+| PER-09 | Alta | Respaldo consistente con WAL | A, F, S11 | Procedimiento documentado en arquitectura. Quedan el ensayo técnico de recuperación y la validación operativa. |
+
+### Evidencias de A y B
+
+- [Configuración](../Backend.Tests/Data/SqliteSettingsTests.cs) y [esquema](../Backend.Tests/Data/RelationalSchemaTests.cs). Archivos SQLite temporales independientes, sin migración, credenciales ni contenido comercial. El modelo solo aporta SiteState y tres códigos de franja. Las filas sintéticas de las pruebas se eliminan con su directorio temporal.
+- Restauración autorizada desde NuGet tras la restricción de red en el entorno aislado. En A pasaron 58 pruebas, las 56 originales y dos de configuración. En B se añadieron un contraste de concurrencia y siete pruebas de esquema. Resultado final 66/66, sin omisiones. El aviso no bloqueante de VSTest sobre el directorio temporal se mantiene.
+- Se corrigieron advertencias de nulabilidad del conversor, el formato de los inicializadores de prueba y un INSERT OR REPLACE del ensayo que incluía por error una columna calculada. La prueba corregida exige el código de rechazo del disparador.
+- Release con -warnaserror sin advertencias ni errores, dotnet format whitespace en ambos proyectos y GET /api/health correcto en 5087. No se ejecutó CI remota ni la suite web. No se introdujeron rutas comerciales ni se modificó el frontend.
+
+### T06-C · Reconstrucción del dominio
+
+Objetivo tras aprobar A/B. Demostrar que cerrar el contexto y abrir otro sobre el mismo archivo conserva los datos sin generar identificadores nuevos ni contar la lectura como una edición. El [mapeo](../Backend/Data/RevisionMapping.cs) prepara filas y reconstruye fichas y horarios. No llama a SaveChanges, no activa publicaciones y no crea transacciones comerciales.
+
+- Borrador con dos fichas y tres ediciones. Se preservan orden, campos opcionales, referencia de foto, franjas, precio cero frente a precio desconocido y disponibilidad inicial. Tras reabrir, la edición con versión anterior falla y la vigente incrementa una vez.
+- Historial de prueba con dos revisiones y una restauración. Se distinguen revisión base y origen restaurado, estado retirado, metadatos UTC y versión operativa del producto agotado. Se rechaza leer borradores como publicaciones y viceversa.
+- Horario con cortes propios, apertura extraordinaria, cierre y sustitución parcial. Se comparan reglas originales, campos heredados y servicio efectivo en cuatro fechas.
+- Tres pruebas negativas rechazan fichas sin franja, altas sin disponibilidad inicial y publicaciones sin precio. Las inconsistencias se simulan exclusivamente en archivos de prueba.
+
+Validación local del 14 de diciembre de 2026. Release con -warnaserror sin advertencias ni errores. xUnit 72/72, incluidas las 66 pruebas previas, sin omisiones. Formato de ambos proyectos y GET /api/health en 5087 correctos. Persiste el aviso no bloqueante de VSTest sobre el directorio temporal. Sin cambios web ni ejecución remota.
+
+T06 sigue abierta. No hay migraciones. Pendientes T06-D con disparadores, la estrategia de retención histórica y los índices de Identity en T07. No se inició T06-D.

@@ -1,0 +1,116 @@
+using System.Globalization;
+using BakedWithLove.Api.Data.Entities;
+using BakedWithLove.Api.Features.Catalog;
+using BakedWithLove.Api.Features.Publishing;
+using BakedWithLove.Api.Features.Scheduling;
+using Microsoft.EntityFrameworkCore;
+using Stock = BakedWithLove.Api.Features.Availability.Availability;
+
+namespace BakedWithLove.Api.Data;
+
+public static class RevisionMapping
+{
+    /// <summary>Prepara filas nuevas. Productos y fotos tienen identidad independiente y deben existir en el contexto o la base.</summary>
+    public static Revision AddDraft(this BakedWithLoveDbContext db, MenuDraft draft,
+        BusinessSchedule schedule, string authorId, DateTime createdAtUtc)
+    {
+        if (createdAtUtc.Kind != DateTimeKind.Utc)
+            throw new ArgumentException("Se requiere fecha UTC.", nameof(createdAtUtc));
+
+        var row = new Revision
+        {
+            Id = draft.Id,
+            BaseRevisionId = draft.BaseRevisionId,
+            RestoredFromId = draft.RestoredFromId,
+            DraftVersion = draft.DraftVersion,
+            AuthorId = authorId,
+            CreatedAtUtc = createdAtUtc,
+            MiddayStarts = (int)schedule.MiddayStarts.ToTimeSpan().TotalMinutes,
+            AfternoonStarts = (int)schedule.AfternoonStarts.ToTimeSpan().TotalMinutes
+        };
+        db.Add(row);
+        var position = 0;
+        foreach (var item in draft.Items)
+        {
+            var product = item.Product;
+            db.Add(new ProductEntryRow
+            {
+                RevisionId = draft.Id,
+                ProductId = product.ProductId,
+                Position = position++,
+                Visibility = item.Visibility,
+                InitialAvailability = item.InitialAvailability,
+                Name = product.Name,
+                Description = product.Description,
+                Category = product.Category,
+                PriceCop = product.PriceCop,
+                PhotoId = product.PhotoId,
+                Alt = product.Alt,
+                Ingredients = product.Ingredients,
+                Allergens = product.Allergens,
+                Vegetarian = product.Vegetarian,
+                Vegan = product.Vegan
+            });
+            foreach (var slot in product.Slots)
+                db.Add(new ProductSlot(draft.Id, product.ProductId, slot));
+        }
+
+        // Una misma regla puede usarse en varias revisiones con distinta clave sombra.
+        foreach (var day in schedule.WeeklyHours)
+            db.Add(day with { }).Property<Guid>("RevisionId").CurrentValue = draft.Id;
+        foreach (var day in schedule.SpecialDays)
+            db.Add(day with { }).Property<Guid>("RevisionId").CurrentValue = draft.Id;
+        return row;
+    }
+
+    public static MenuDraft ReadDraft(this BakedWithLoveDbContext db, Guid id) =>
+        ReadSnapshot(db, id, published: false);
+
+    public static MenuRevision ReadPublished(this BakedWithLoveDbContext db, Guid id) =>
+        MenuRevision.Rehydrate(ReadSnapshot(db, id, published: true));
+
+    private static MenuDraft ReadSnapshot(BakedWithLoveDbContext db, Guid id, bool published)
+    {
+        var row = db.Set<Revision>().AsNoTracking().Single(r => r.Id == id);
+        if (row.PublishedAtUtc.HasValue != published)
+            throw new InvalidOperationException("La revisión no está en el estado solicitado.");
+
+        var slots = db.Set<ProductSlot>().AsNoTracking().Where(s => s.RevisionId == id)
+            .ToLookup(s => s.ProductId, s => s.Slot);
+        var entries = db.Set<ProductEntryRow>().AsNoTracking().Where(e => e.RevisionId == id)
+            .OrderBy(e => e.Position).ThenBy(e => e.ProductId)
+            .Select(e => new { Entry = e, HasStock = db.Set<Stock>().Any(s => s.ProductId == e.ProductId) });
+
+        var items = new List<DraftItem>();
+        foreach (var result in entries)
+        {
+            var e = result.Entry;
+            var product = new ProductEntry(e.ProductId, e.Name, e.Description, e.Category, e.PriceCop, slots[e.ProductId])
+            {
+                PhotoId = e.PhotoId,
+                Alt = e.Alt,
+                Ingredients = e.Ingredients,
+                Allergens = e.Allergens,
+                Vegetarian = e.Vegetarian,
+                Vegan = e.Vegan
+            };
+            var item = new DraftItem(product, e.Visibility, e.InitialAvailability);
+            item.Validate(result.HasStock);
+            items.Add(item);
+        }
+        return new MenuDraft(id, row.BaseRevisionId, row.RestoredFromId, row.DraftVersion, items);
+    }
+
+    public static BusinessSchedule ReadSchedule(this BakedWithLoveDbContext db, Guid id)
+    {
+        var row = db.Set<Revision>().AsNoTracking().Single(r => r.Id == id);
+        var week = db.Set<WeeklyDay>().AsNoTracking().Where(d => EF.Property<Guid>(d, "RevisionId") == id)
+            .OrderBy(d => d.Weekday);
+        var exceptions = db.Set<SpecialDay>().AsNoTracking().Where(d => EF.Property<Guid>(d, "RevisionId") == id)
+            .OrderBy(d => d.LocalDate);
+        return new BusinessSchedule(week, FormatTime(row.MiddayStarts), FormatTime(row.AfternoonStarts), exceptions);
+    }
+
+    private static string FormatTime(int minutes) =>
+        TimeOnly.FromTimeSpan(TimeSpan.FromMinutes(minutes)).ToString("HH:mm", CultureInfo.InvariantCulture);
+}

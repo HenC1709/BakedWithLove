@@ -9,6 +9,9 @@ public sealed class Availability
     public StockStatus Status { get; private set; }
     public long StockVersion { get; private set; }
 
+    // EF recupera la versión almacenada sin ejecutar una nueva alta de producto.
+    private Availability() { }
+
     public Availability(Guid productId, StockStatus initial)
     {
         if (productId == Guid.Empty) throw new ArgumentException("Falta el producto.", nameof(productId));

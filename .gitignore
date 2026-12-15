@@ -7,6 +7,12 @@ Backend/obj/
 Backend.Tests/bin/
 Backend.Tests/obj/
 Backend.Tests/TestResults/
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+*.sqlite
+*.sqlite-*
 .taste-skill/
 .env
 .env.local

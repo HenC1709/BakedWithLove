@@ -32,7 +32,7 @@ Abrir [Inicio](http://127.0.0.1:5173/). Comparar [salud directa](http://127.0.0.
 
 La revisión técnica aprobó el monolito modular en .NET 10 Minimal API, REST/JSON, EF Core 10, SQLite, ASP.NET Core Identity, xUnit y WebApplicationFactory. La demo continúa con datos locales. Ver [modelo de datos](MODELO-DATOS.md), [contratos HTTP](API-CONTRACTS.md) y [requisitos de Daniel](GESTION-CARTA.md). No se ha elegido alojamiento.
 
-En S7 T03–T05, [Features](../Backend/Features/) contiene el dominio en memoria. Catalog conserva la identidad comercial mediante ProductId. Publishing prepara revisiones sin aplicar escrituras. Availability controla el estado operativo por producto. Scheduling resuelve la hora de Bogotá con TimeProvider. El proyecto [Backend.Tests](../Backend.Tests/) referencia la API para ejecutar pruebas unitarias sin servidor. No hay EF Core, Identity ni WebApplicationFactory instalados aún. La comprobación HTTP sigue limitada a salud.
+En S7 T03–T05, [Features](../Backend/Features/) contiene el dominio en memoria. Catalog conserva la identidad comercial mediante ProductId. Publishing prepara revisiones sin aplicar escrituras. Availability controla el estado operativo por producto. Scheduling resuelve la hora de Bogotá con TimeProvider. El proyecto [Backend.Tests](../Backend.Tests/) referencia la API para ejecutar pruebas unitarias sin servidor. T06-A incorporó EF Core. Siguen pendientes Identity y WebApplicationFactory. La comprobación HTTP sigue limitada a salud.
 
 | Límite | Responsabilidad prevista |
 |---|---|
@@ -113,3 +113,26 @@ foreach ($port in 5080, 5173) {
     }
 }
 ```
+
+## Persistencia · S7 T06-A y T06-B
+
+[Program.cs](../Backend/Program.cs) registra un [contexto por ámbito](../Backend/Data/BakedWithLoveDbContext.cs). Microsoft.EntityFrameworkCore.Sqlite 10.0.16 incorpora el proveedor y Microsoft.EntityFrameworkCore.Design 10.0.16 se mantiene privado para las herramientas. El SDK local es 10.0.404 y dotnet-ef 10.0.8. Revisar la alineación del CLI antes de T06-D. El arranque no inicializa el esquema ni ejecuta migraciones. El endpoint de vida no resuelve el contexto.
+
+[SqliteStorage](../Backend/Data/SqliteStorage.cs) toma Storage:DatabasePath o la variable Storage__DatabasePath. La ruta debe ser absoluta. Por defecto utiliza BakedWithLove/bakedwithlove.db bajo LocalApplicationData. El operador deberá preparar el directorio local persistente con permisos para el proceso y los archivos auxiliares antes del primer uso. Verificar el volumen de despliegue en T06-D. No almacenar la base bajo la raíz pública, en el repositorio ni en un volumen de red.
+
+| Ámbito | Configuración verificada |
+|---|---|
+| Archivo | Consultar journal_mode al abrir y activar WAL si hace falta. Exigir wal. |
+| Conexión | Caché privada, sin pooling. Activar Foreign Keys en la cadena y synchronous=FULL al abrir. Verificar valores 1 y 2 respectivamente tanto en apertura síncrona como asíncrona. |
+| Comandos | DefaultTimeout de Microsoft.Data.Sqlite y CommandTimeout de EF de 5 segundos. Incluye comandos implícitos del proveedor. Es un límite de espera del proveedor ante contención, independiente del PRAGMA busy_timeout nativo y del plazo HTTP. |
+
+Las [pruebas de configuración](../Backend.Tests/Data/SqliteSettingsTests.cs) distinguen una escritura con token vencido (DbUpdateConcurrencyException) de un segundo escritor bloqueado (SqliteException, SQLITE_BUSY 5). SQLITE_LOCKED 6 también indica contención y puede requerir revisar el uso de la conexión. No traducir todo DbUpdateException a conflicto. En S8 una versión obsoleta corresponde a 409, la contención agotada a 503 y las restricciones se clasifican según la causa. No reintentar operaciones de negocio a ciegas. [Errores y tiempos de espera del proveedor](https://learn.microsoft.com/en-us/dotnet/standard/data/sqlite/database-errors).
+
+### PER-09 · Procedimiento de respaldo con WAL
+
+1. Reservar una ventana de respaldo. Suspender escrituras, cambios de esquema y purga de fotos. Conservar disponibles las lecturas. Identificar revisión y secuencia de referencia.
+2. Abrir origen y destino separados. Crear una copia nueva mediante [SqliteConnection.BackupDatabase](https://learn.microsoft.com/en-us/dotnet/standard/data/sqlite/backup). Con WAL activo puede haber transacciones confirmadas fuera del archivo principal. Nunca copiar solo el .db en uso. Un checkpoint por sí solo tampoco impide cambios posteriores.
+3. Con la copia cerrada, incluir las fotos de todas las revisiones recuperables y borradores, un manifiesto con secuencia e integridad de archivos y las claves protegidas según ARQ-04 cuando existan. Mantener el protector separado. Reanudar escrituras tras asegurar la copia coherente. Cifrar y transferir a almacenamiento independiente sin sustituir el último respaldo verificado.
+4. Restaurar en directorio aislado y vacío, sin reutilizar archivos -wal o -shm del servidor. Verificar integrity_check = ok, foreign_key_check sin filas, punteros, versiones, existencias, referencias y archivos. Verificar permisos e invalidar sesiones si se recuperó una base anterior. Registrar el tiempo de recuperación antes de aceptar la copia.
+
+Procedimiento pendiente de ensayo con el esquema migrado y de validación operativa en S11. [Guía de copia de SQLite](https://www.sqlite.org/backup.html).

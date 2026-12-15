@@ -8,13 +8,27 @@ public sealed class MenuRevision
 {
     public Guid Id { get; }
     public Guid? BaseRevisionId { get; }
+    public Guid? RestoredFromId { get; }
+    public long DraftVersion { get; }
     public IReadOnlyList<DraftItem> Entries { get; }
 
     private MenuRevision(MenuDraft draft, List<DraftItem> entries)
     {
         Id = draft.Id;
         BaseRevisionId = draft.BaseRevisionId;
+        RestoredFromId = draft.RestoredFromId;
+        DraftVersion = draft.DraftVersion;
         Entries = entries.AsReadOnly();
+    }
+
+    internal static MenuRevision Rehydrate(MenuDraft snapshot)
+    {
+        foreach (var entry in snapshot.Items)
+        {
+            entry.Validate(hasStock: true);
+            if (entry.Visibility == Visibility.Included) entry.Product.ValidateForPublication();
+        }
+        return new MenuRevision(snapshot, snapshot.Items.ToList());
     }
 
     public static (MenuRevision Revision, IReadOnlyList<Stock> NewStock) Prepare(
