@@ -1,6 +1,6 @@
 # Diseño de datos aprobado · Sprint 6, tarea 6
 
-Diseño para S7–S10. S7 T06-A/B define el modelo EF y lo verifica en archivos SQLite temporales. Aún no hay migraciones, usuarios ni base comercial inicializada. Las 13 fichas de muestra y sus precios ilustrativos no se importarán a producción. Ver [operaciones acordadas](GESTION-CARTA.md) y [contratos](API-CONTRACTS.md).
+Diseño para S7–S10. S7 T06-A/B define el modelo EF y lo verifica en archivos SQLite temporales. T06-D añade la migración inicial verificada en archivos temporales. Aún no hay usuarios ni base comercial inicializada. Las 13 fichas de muestra y sus precios ilustrativos no se importarán a producción. Ver [operaciones acordadas](GESTION-CARTA.md) y [contratos](API-CONTRACTS.md).
 
 ## Persistencia inicial
 
@@ -147,7 +147,7 @@ Se desactivó la convención de índices automáticos de FK en este contexto. Re
 
 El [DDL complementario](../Backend/Data/Configurations/SchemaGuards.cs) incluye 20 disparadores BEFORE. Protegen la fila de estado contra reemplazo, borrado, retroceso de secuencia y referencias de tipo equivocado. Bloquean cambios, sustituciones y borrados de revisiones selladas, escrituras sobre sus cuatro tablas hijas y cambios de fotos publicadas. Los controles se aplican también al SQL directo. Una actualización de disponibilidad sigue siendo independiente.
 
-**T06-D deberá instalar explícitamente los disparadores después de las semillas técnicas** e incluirlos en la reversión y en cualquier reconstrucción posterior de tablas. GenerateCreateScript por sí solo no los incluye. T06-B ejecuta ambos bloques solo en pruebas. La protección actual bloquea también la purga de publicaciones antiguas. Antes de aplicar ARQ-06 en S8 habrá que diseñar la purga controlada y la conservación de referencias históricas sin desproteger revisiones activas. Una cadena de referencias a bases anteriores puede impedir liberar revisiones.
+La [migración inicial](../Backend/Data/Migrations/20261215013445_InitialCatalogPersistence.cs) conserva una copia fija de las 20 protecciones. Up las instala tras las semillas técnicas y Down las elimina antes de las tablas. Toda migración que reconstruya una tabla deberá reinstalar sus disparadores. No editar migraciones históricas para cambiar las reglas vigentes. GenerateCreateScript por sí solo no los incluye. T06-B ejecuta ambos bloques solo en pruebas. La protección actual bloquea también la purga de publicaciones antiguas. Antes de aplicar ARQ-06 en S8 habrá que diseñar la purga controlada y la conservación de referencias históricas sin desproteger revisiones activas. Una cadena de referencias a bases anteriores puede impedir liberar revisiones.
 
 ### PER-05 · Incremento atómico previsto
 

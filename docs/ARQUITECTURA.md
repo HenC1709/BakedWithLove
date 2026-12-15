@@ -116,9 +116,9 @@ foreach ($port in 5080, 5173) {
 
 ## Persistencia · S7 T06-A y T06-B
 
-[Program.cs](../Backend/Program.cs) registra un [contexto por ámbito](../Backend/Data/BakedWithLoveDbContext.cs). Microsoft.EntityFrameworkCore.Sqlite 10.0.16 incorpora el proveedor y Microsoft.EntityFrameworkCore.Design 10.0.16 se mantiene privado para las herramientas. El SDK local es 10.0.404 y dotnet-ef 10.0.8. Revisar la alineación del CLI antes de T06-D. El arranque no inicializa el esquema ni ejecuta migraciones. El endpoint de vida no resuelve el contexto.
+[Program.cs](../Backend/Program.cs) registra un [contexto por ámbito](../Backend/Data/BakedWithLoveDbContext.cs). Microsoft.EntityFrameworkCore.Sqlite 10.0.16 incorpora el proveedor y Microsoft.EntityFrameworkCore.Design 10.0.16 se mantiene privado para las herramientas. SDK 10.0.404 y [CLI local](../.config/dotnet-tools.json) dotnet-ef 10.0.16 desde T06-D. El arranque no inicializa el esquema ni ejecuta migraciones. El endpoint de vida no resuelve el contexto.
 
-[SqliteStorage](../Backend/Data/SqliteStorage.cs) toma Storage:DatabasePath o la variable Storage__DatabasePath. La ruta debe ser absoluta. Por defecto utiliza BakedWithLove/bakedwithlove.db bajo LocalApplicationData. El operador deberá preparar el directorio local persistente con permisos para el proceso y los archivos auxiliares antes del primer uso. Verificar el volumen de despliegue en T06-D. No almacenar la base bajo la raíz pública, en el repositorio ni en un volumen de red.
+[SqliteStorage](../Backend/Data/SqliteStorage.cs) toma Storage:DatabasePath o la variable Storage__DatabasePath. La ruta debe ser absoluta. Por defecto utiliza BakedWithLove/bakedwithlove.db bajo LocalApplicationData. El operador deberá preparar el directorio local persistente con permisos para el proceso y los archivos auxiliares antes del primer uso. El volumen del alojamiento queda por verificar antes del despliegue. No almacenar la base bajo la raíz pública, en el repositorio ni en un volumen de red.
 
 | Ámbito | Configuración verificada |
 |---|---|
@@ -136,3 +136,26 @@ Las [pruebas de configuración](../Backend.Tests/Data/SqliteSettingsTests.cs) di
 4. Restaurar en directorio aislado y vacío, sin reutilizar archivos -wal o -shm del servidor. Verificar integrity_check = ok, foreign_key_check sin filas, punteros, versiones, existencias, referencias y archivos. Verificar permisos e invalidar sesiones si se recuperó una base anterior. Registrar el tiempo de recuperación antes de aceptar la copia.
 
 Procedimiento pendiente de ensayo con el esquema migrado y de validación operativa en S11. [Guía de copia de SQLite](https://www.sqlite.org/backup.html).
+
+### Preparar la base de desarrollo
+
+Desde la raíz en PowerShell, restaurar las herramientas y comprobar el modelo sin aplicar la migración.
+
+```powershell
+dotnet tool restore
+dotnet restore Backend
+dotnet tool run dotnet-ef -- migrations has-pending-model-changes --project Backend
+```
+
+Solo cuando se autorice crear la base de desarrollo, usar una carpeta local con permisos de escritura para la cuenta de la API. La siguiente receta usa la ruta predeterminada de Windows. Verificar primero que el destino y la configuración sean los previstos. Si ya existe una base, detenerse y revisar su historial y respaldo.
+
+```powershell
+$folder = Join-Path $env:LOCALAPPDATA 'BakedWithLove'
+$database = Join-Path $folder 'bakedwithlove.db'
+if (Test-Path -LiteralPath $database) { throw 'Ya existe una base. Revisar antes de continuar.' }
+New-Item -ItemType Directory -Path $folder -Force -ErrorAction Stop | Out-Null
+$env:Storage__DatabasePath = $database
+dotnet tool run dotnet-ef -- database update InitialCatalogPersistence --project Backend
+```
+
+La aplicación no llama a EnsureCreated ni a Migrate. En bases existentes usar un destino de migración revisado para ese entorno. Volver a la versión cero elimina las tablas y su contenido. Reservar esa comprobación para las pruebas desechables de [T06-D](SPRINT-07.md).

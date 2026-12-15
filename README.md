@@ -56,6 +56,8 @@ Vitest comprueba los horarios y el catálogo sin navegador. Playwright inicia la
 
 ### Backend
 
+Las [pruebas de migraciones](Backend.Tests/Data/MigrationTests.cs) usan archivos temporales. Para preparar una base persistente consulta el [procedimiento de desarrollo](docs/ARQUITECTURA.md#preparar-la-base-de-desarrollo).
+
 ```powershell
 dotnet restore Backend.Tests
 dotnet build Backend.Tests --configuration Release --no-restore
