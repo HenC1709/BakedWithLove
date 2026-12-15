@@ -59,4 +59,31 @@ Objetivo y alcance. Definir qué recibe y devuelve cada operación antes de mode
 
 La comprobación puntual en Node necesitó resolver las importaciones locales sin extensión como .ts durante esa ejecución. No se cambió la configuración del proyecto. En Frontend, npm.cmd run test:unit pasó 41/41. Se verificaron los enlaces locales y git diff --check, con avisos de conversión LF a CRLF. Solo cambió documentación. No se repitieron build, lint ni E2E. La integración con HTTP, SQLite y permisos queda por probar durante la implementación.
 
-**Avance del bloque A.** T01 y T02 documentadas y verificadas con las salvedades anteriores. T03 a T08 pendientes. El único endpoint implementado sigue siendo GET /api/health.
+**Avance del bloque A.** T01 y T02 documentadas y verificadas con las salvedades anteriores. Al terminar ese bloque quedaban pendientes T03 a T08. El único endpoint implementado sigue siendo GET /api/health.
+
+## T03 · Productos y franjas
+
+Partiendo de T02, modelar una sola [ficha](../Backend/Features/Catalog/ProductEntry.cs) por producto en cada revisión. Aceptar varias franjas distintas y preservar la identidad al editar. Exigir categoría válida y al menos una franja. Permitir texto y precio pendientes hasta validar la publicación. Guardar pesos enteros no negativos. No se ha establecido una regla comercial que prohíba un cero explícito.
+
+[Seis pruebas](../Backend.Tests/Catalog/ProductEntryTests.cs) superadas en Release. Muestra sintética de 13 fichas y 34 asignaciones, distribución 12/9/13, copia inmutable de franjas, incógnitas dietéticas, valores inválidos y rechazo de publicación incompleta. El conjunto representa la relación lógica. La tabla de unión corresponde a T06.
+
+El proyecto de pruebas separado usa xUnit 2.9.3, el adaptador Visual Studio 3.1.5 para descubrir los casos y Microsoft.NET.Test.Sdk 18.5.1 para dotnet test. Sin dependencias nuevas en la API. La primera restauración no pudo leer NuGet.Config en el entorno aislado y pasó al repetirla con acceso autorizado. VSTest avisó de que usaría un directorio temporal privado para sus artefactos.
+
+## T04 · Disponibilidad y revisiones
+
+Con la ficha de T03, separar los cambios de [disponibilidad](../Backend/Features/Availability/Availability.cs) de la [edición](../Backend/Features/Publishing/MenuDraft.cs). Validar versión de borrador y revisión base al preparar la [instantánea](../Backend/Features/Publishing/MenuRevision.cs). Solo las altas incluidas generan existencias nuevas. Retirar una ficha publicada conserva su historial y existencias. Un alta retirada antes de publicarse no crea existencias ni entra en la instantánea.
+
+[Cinco casos adicionales](../Backend.Tests/Publishing/MenuRevisionTests.cs), 11/11 en Release. Verificados agotado compartido, edición aislada, restauración de precio con disponibilidad vigente, retirada, conflictos de versión y rechazo de una ficha incompleta sin aplicar altas parciales. La preparación devuelve la instantánea y las altas por separado. No cambia la publicación activa. La capa de aplicación deberá facilitar las existencias reales, incluidas las de retirados. T06 y S8 deberán verificar persistencia y confirmación atómica entre conexiones.
+
+## T05 · Jornadas y excepciones
+
+Usar las franjas de T03 y el contrato T02 para determinar fecha, jornada efectiva, apertura, franja y próximo cambio UTC. El [calendario](../Backend/Features/Scheduling/BusinessSchedule.cs) admite semanas completas y excepciones por fecha. Regular reproduce el horario confirmado sin precargar fechas de ejemplo. El [día efectivo](../Backend/Features/Scheduling/ServiceDay.cs) conserva la marca de excepción aunque el establecimiento ya haya cerrado. Se calcula con un solo instante de TimeProvider y no modifica existencias.
+
+[Pruebas de servicio](../Backend.Tests/Scheduling/BusinessScheduleTests.cs) y [rechazo de horarios inválidos](../Backend.Tests/Scheduling/InvalidScheduleTests.cs). Pasaron los 45 casos nuevos. Incluyen apertura inclusiva y cierre exclusivo, ambos cortes, lunes excepcional, cierre anticipado y completo, retorno al horario habitual, cambio de año colombiano, día repetido, fecha imposible y cortes incompatibles. Un cambio de jornada devuelve la próxima medianoche si no hay otro evento anterior. Una fecha duplicada identifica el segundo índice antes de sobrescribir datos.
+
+## Validación local del bloque B · 14 de diciembre de 2026
+
+- [Instrucciones de Windows](../README.md#backend). Compilación Release del proyecto de pruebas y su referencia a la API con advertencias como errores, cero errores y cero advertencias del compilador. xUnit 56/56, sin omisiones. Persistió el aviso de directorio temporal del ejecutor descrito en T03.
+- dotnet format whitespace --verify-no-changes --no-restore en ambos proyectos, sin diferencias. GET /api/health en 5087 respondió 200 con status ok. Vitest 41/41.
+- El frontend no cambió. No se repitieron Playwright, ESLint ni la compilación web. CI remota pendiente. Las pruebas de xUnit se añadirán al flujo en T08.
+- T01 a T05 completas en su alcance técnico. No se han creado migraciones, cuentas ni rutas comerciales. Falta guardar el modelo y verificar restricciones reales en T06, proteger el acceso en T07 e integrar las pruebas HTTP en T08.

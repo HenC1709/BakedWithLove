@@ -57,12 +57,13 @@ Vitest comprueba los horarios y el catálogo sin navegador. Playwright inicia la
 ### Backend
 
 ```powershell
-dotnet restore Backend
-dotnet build Backend --configuration Release --no-restore
+dotnet restore Backend.Tests
+dotnet build Backend.Tests --configuration Release --no-restore
+dotnet test Backend.Tests --configuration Release --no-build
 pwsh -NoProfile -File ./scripts/Test-ApiHealth.ps1
 ```
 
-La prueba inicia su propio proceso en el puerto 5080, valida el estado HTTP y el JSON y lo detiene. Si el puerto está ocupado, añade `-Port 5081` al último comando.
+Backend.Tests referencia y compila la API. xUnit ejecuta las reglas de negocio en memoria. El script de salud inicia su propio proceso en el puerto 5080, valida el estado HTTP y el JSON y lo detiene. Si el puerto está ocupado, añade `-Port 5081` al último comando.
 
 ## Estructura y herramientas
 
@@ -71,6 +72,7 @@ La prueba inicia su propio proceso en el puerto 5080, valida el estado HTTP y el
 | [Frontend/src](Frontend/src/) | React 19, TypeScript, estilos CSS y componentes de Inicio. Vite sirve y compila la aplicación. |
 | [Frontend/tests](Frontend/tests/) | Pruebas unitarias en tests/unit con Vitest y recorridos de Playwright con Chromium. |
 | [Backend](Backend/) | Minimal API en C# con ASP.NET Core 10. |
+| [Backend.Tests](Backend.Tests/) | Pruebas xUnit de catálogo, revisiones, disponibilidad y calendario colombiano. |
 | [scripts](scripts/) | Comprobación HTTP en PowerShell. |
 | [docs](docs/) | Decisiones, planificación y resultados por sprint. |
 

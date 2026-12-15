@@ -30,7 +30,9 @@ Abrir [Inicio](http://127.0.0.1:5173/). Comparar [salud directa](http://127.0.0.
 
 ## Transición aprobada a la API comercial · S6 T6
 
-La revisión técnica aprobó el monolito modular en .NET 10 Minimal API, REST/JSON, EF Core 10, SQLite, ASP.NET Core Identity, xUnit y WebApplicationFactory. La demo continúa con datos locales. Crear el proyecto de pruebas cuando se autorice S7. Ver [modelo de datos](MODELO-DATOS.md), [contratos HTTP](API-CONTRACTS.md) y [requisitos de Daniel](GESTION-CARTA.md). No se han instalado paquetes de backend ni elegido alojamiento.
+La revisión técnica aprobó el monolito modular en .NET 10 Minimal API, REST/JSON, EF Core 10, SQLite, ASP.NET Core Identity, xUnit y WebApplicationFactory. La demo continúa con datos locales. Ver [modelo de datos](MODELO-DATOS.md), [contratos HTTP](API-CONTRACTS.md) y [requisitos de Daniel](GESTION-CARTA.md). No se ha elegido alojamiento.
+
+En S7 T03–T05, [Features](../Backend/Features/) contiene el dominio en memoria. Catalog conserva la identidad comercial mediante ProductId. Publishing prepara revisiones sin aplicar escrituras. Availability controla el estado operativo por producto. Scheduling resuelve la hora de Bogotá con TimeProvider. El proyecto [Backend.Tests](../Backend.Tests/) referencia la API para ejecutar pruebas unitarias sin servidor. No hay EF Core, Identity ni WebApplicationFactory instalados aún. La comprobación HTTP sigue limitada a salud.
 
 | Límite | Responsabilidad prevista |
 |---|---|
