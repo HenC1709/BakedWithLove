@@ -1,6 +1,6 @@
 # Diseño de datos aprobado · Sprint 6, tarea 6
 
-Diseño para S7–S10. S7 T06-A/B define el modelo EF y lo verifica en archivos SQLite temporales. T06-D añade la migración inicial verificada en archivos temporales. Aún no hay usuarios ni base comercial inicializada. Las 13 fichas de muestra y sus precios ilustrativos no se importarán a producción. Ver [operaciones acordadas](GESTION-CARTA.md) y [contratos](API-CONTRACTS.md).
+Diseño para S7–S10. S7 T06-A/B define el modelo EF y lo verifica en archivos SQLite temporales. T06-D aporta la migración inicial y T07-B incorpora AddAdministrativeIdentity. Ambas se verificaron en SQLite temporal. Aún no hay usuarios ni base comercial inicializada. Las 13 fichas de muestra y sus precios ilustrativos no se importarán a producción. Ver [operaciones acordadas](GESTION-CARTA.md) y [contratos](API-CONTRACTS.md).
 
 ## Persistencia inicial
 
@@ -108,7 +108,7 @@ El [contexto](../Backend/Data/BakedWithLoveDbContext.cs) aplica configuraciones 
 | Tabla | Clave primaria y restricciones | Claves foráneas y eliminación |
 |---|---|---|
 | SiteState | Id entero sin autogeneración, CHECK Id = 1 y semilla técnica única. Sequence entero no negativo y token. Punteros distintos si ambos tienen valor. | PublishedRevisionId y DraftRevisionId a Revisions, ambas NO ACTION. |
-| Revisions | Id GUID. Autor obligatorio, fecha de publicación nula en borrador y nunca anterior a creación. DraftVersion entero no negativo y token. PublishedAtUtc también token. Cortes enteros ordenados entre 0 y 1439. | BaseRevisionId y RestoredFromId opcionales a Revisions, sin autorreferencia directa, NO ACTION. AuthorId sigue sin FK en la base de T06. T07-A define la relación solo en el modelo EF. |
+| Revisions | Id GUID. Autor obligatorio, fecha de publicación nula en borrador y nunca anterior a creación. DraftVersion entero no negativo y token. PublishedAtUtc también token. Cortes enteros ordenados entre 0 y 1439. | BaseRevisionId y RestoredFromId opcionales a Revisions, sin autorreferencia directa, NO ACTION. AuthorId sigue sin FK en la base de T06. AddAdministrativeIdentity incorpora la FK a AspNetUsers.Id con NO ACTION. |
 | Products | Id GUID estable distinto de vacío. | Sin padre. La existencia de fichas o disponibilidad impide borrarlo. |
 | ProductEntries | (RevisionId, ProductId). Posición entera no negativa, categoría y visibilidad enumeradas, precio en COP entero no negativo o nulo. InitialAvailability y datos dietéticos opcionales. | RevisionId CASCADE, ProductId RESTRICT y PhotoId opcional NO ACTION. |
 | ProductSlots | (RevisionId, ProductId, Slot). | Par (RevisionId, ProductId) a ProductEntries CASCADE. Slot a Slots.Code RESTRICT. |
@@ -147,9 +147,9 @@ T06-F comprobó los planes con EXPLAIN QUERY PLAN sobre el esquema migrado sin e
 
 ### Identity y autoría en T07-A
 
-[ApplicationUser](../Backend/Features/Authentication/ApplicationUser.cs) amplía IdentityUser con IsActive, inicialmente falso, y CreatedAtUtc en UTC. La [configuración](../Backend/Data/Configurations/IdentityConfiguration.cs) conserva la clave string de Identity. Revisions.AuthorId y AspNetUsers.Id se mapean a TEXT. La FK requerida usa ClientNoAction en EF y NO ACTION en SQLite para impedir que un borrado elimine revisiones o anule el autor. La compatibilidad de tipos no garantiza que existan los autores históricos. Antes de aplicar una futura FK, detectar referencias sin cuenta y detener la actualización si no se han conciliado.
+[ApplicationUser](../Backend/Features/Authentication/ApplicationUser.cs) amplía IdentityUser con IsActive, inicialmente falso, y CreatedAtUtc en UTC. La [configuración](../Backend/Data/Configurations/IdentityConfiguration.cs) conserva la clave string de Identity. Revisions.AuthorId y AspNetUsers.Id se mapean a TEXT. La FK requerida usa ClientNoAction en EF y NO ACTION en SQLite para impedir que un borrado elimine revisiones o anule el autor. La compatibilidad de tipos no garantiza que existan los autores históricos. El avance rechaza autores sin cuenta antes de reconstruir Revisions. En T06 con revisiones se requiere una conciliación previa que sigue pendiente de validación operativa.
 
-| Tabla prevista | Índice | Motivo |
+| Tabla | Índice | Motivo |
 |---|---|---|
 | AspNetUsers | UserNameIndex único en NormalizedUserName y EmailIndex no único en NormalizedEmail | Identity aporta ambos. La identificación se hará por nombre. |
 | AspNetUserClaims | UserId explícito | Consultar los permisos de una cuenta. |
@@ -157,7 +157,7 @@ T06-F comprobó los planes con EXPLAIN QUERY PLAN sobre el esquema migrado sin e
 | AspNetUserTokens | PK de UserId, LoginProvider y Name | El primer campo cubre UserId. No se añade un índice redundante. |
 | Revisions | AuthorId explícito | Consultar autoría y comprobar referencias al usuario. |
 
-La revisión corresponde a metadatos EF. La base migrada sigue en T06. Las tablas del almacén no habilitan por sí mismas inicios de sesión externos ni recuperación.
+La [validación física de T07-B](SPRINT-07.md#t07-b3--validación-física-en-sqlite) comprobó los cinco índices adicionales, la FK de autoría y la conservación de datos con autores sintéticos. La reversión confirmada elimina la información administrativa. Las tablas del almacén no habilitan por sí mismas inicios de sesión externos ni recuperación.
 
 ### Protección del esquema
 

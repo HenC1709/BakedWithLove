@@ -244,7 +244,7 @@ Los [35 casos de B3](../Backend.Tests/Data/IdentityMigrationTests.cs) utilizan a
 - [Integridad](../Backend.Tests/Data/IdentityMigrationIntegrity.cs). T06 conserva 10 tablas propias, 8 índices y 12 FK. B2 presenta 14, 13 y 16 respectivamente. Se comprueban columnas, unicidad, índices parciales, políticas de borrado, integrity_check correcto, foreign_key_check vacío, WAL, FK activas, FULL, timeout de cinco segundos, caché privada y pooling desactivado.
 - [Recuperación](../Backend.Tests/Data/IdentityMigrationRollback.cs). Interrupciones con las seis copias presentes, después de eliminar Revisions, durante la restauración de filas y durante la reinstalación de disparadores. El ejecutor de scripts revierte ante la excepción inyectada y EF gestiona su propia transacción. Otro disparador temporal fuerza ROLLBACK al escribir el historial. Se comparan esquema, historial, catálogo y, en Down, datos administrativos en la conexión original y al reabrir. Los 20 reintentos completaron la transición.
 
-### Estado individual
+### Estado individual de riesgos de T07-B al cierre local
 
 | Riesgo | Prioridad | Evidencia y límites |
 |---|---|---|
@@ -252,9 +252,9 @@ Los [35 casos de B3](../Backend.Tests/Data/IdentityMigrationTests.cs) utilizan a
 | SEG-02 | Alta | Verificado. Los cinco índices nuevos aparecen en los planes de consulta. Se validan unicidad, DraftKey y los cinco CHECK de Revisions. |
 | SEG-09 | Alta | Verificado localmente en B4 mediante la matriz HTTP. |
 | SEG-11 | Alta | Verificado con autores sintéticos. Se conservan autoría, versiones, origen y restauración. Se impiden borrado del autor referenciado y autoría huérfana. |
-| SEG-16 | Crítica | Verificado ante 16 fallos inyectados. No se simuló corte eléctrico ni terminación del proceso. |
-| SEG-17 | Alta | Parcial. Down confirmado conserva catálogo y elimina Identity. El rollback conserva también cuentas y datos administrativos. Pendiente validar el procedimiento de reversión con respaldo autorizado. |
-| SEG-18 | Alta | Parcial. Rechazo sin cambios persistentes, segundo escritor bloqueado con SQLITE_BUSY y éxito con autores sintéticos. Sigue pendiente la conciliación real. |
+| SEG-16 | Crítica | Validado solo ante 16 fallos controlados con reversión. No se ha demostrado recuperación tras terminación abrupta del proceso, caída del sistema ni corte eléctrico. |
+| SEG-17 | Alta | Parcialmente resuelto. Down confirmado conserva el catálogo y elimina Identity. Cierre pendiente de un ensayo autorizado de respaldo, reversión y recuperación de cuentas y permisos. |
+| SEG-18 | Alta | Parcialmente resuelto. Se verificaron el rechazo sin cambios persistentes, la exclusión de escritores y la conciliación sintética. Falta validar la correspondencia de autores históricos con cuentas reales antes de actualizar una base con revisiones. |
 | SEG-19 | Crítica | Verificado en cuatro fallos de historial. Esquema e historial se recuperaron juntos sin bloqueo residual. |
 | SEG-20 | Alta | Verificado. Una FK diferida inválida activa invalid_references. Se rechaza y descarta la conexión con FK desactivadas. La siguiente las exige. |
 | SEG-21 | Alta | Verificado. Sin residuos bwl_* en main ni temp tras éxito o fallo. Alterar la copia temporal de Sequence activa catalog_changed y preserva el origen. |
@@ -282,3 +282,22 @@ Objetivo y dependencia. Tras B3, la [sonda local](../Backend/Data/StorageReadine
 [Pruebas de disponibilidad](../Backend.Tests/Data/StorageReadinessTests.cs). Se verificó recuperación sin reinicio tras migración explícita de prueba, restitución del archivo, liberación del bloqueo y preparación del volumen. Cuatro peticiones concurrentes no cambiaron data_version. La prueba de bloqueo exigió respuesta en dos segundos. Se conservan no-store, acceso local y respuesta genérica. SQLite se abre en solo lectura. El volumen fotográfico conserva la prueba de escritura y borrado temporal.
 
 SEG-09 verificado localmente. SEG-16 se limita a fallos controlados. SEG-17 y SEG-18 siguen parciales hasta validar los procedimientos de respaldo, reversión y conciliación reales. Release sin advertencias ni errores, formato de ambos proyectos correcto y 151/151 pruebas sin omisiones (134 anteriores y 17 nuevas). Persiste el aviso informativo de VSTest sobre su directorio temporal. Sin CI remota.
+
+## T07-B5 · Cierre técnico local de T07-B
+
+El 15 de diciembre de 2026 se validó el commit 12b0cca sobre 1411baf. El árbol estaba limpio al iniciar. El cierre se limita a la migración de Identity, su reversión, la sonda de disponibilidad y las regresiones. No habilita el acceso administrativo ni autoriza el despliegue.
+
+| Fase | Evidencia consolidada |
+|---|---|
+| B1 | Los [scripts originales](sql/T07-B1/) documentan los problemas de reconstrucción y se conservan solo para comparación. |
+| B2 | El SQL emitido en memoria por EF 10.0.16 coincide con [Up](sql/T07-B2/AddAdministrativeIdentity.Up.sql) y [Down](sql/T07-B2/AddAdministrativeIdentity.Down.sql), normalizando finales de línea. Esquema e historial comparten una transacción. InitialCatalogPersistence y su Designer siguen idénticos a 6a7cf5e. |
+| B3 | Pasaron de nuevo los 35 casos físicos. La cobertura incluye las dos vías de ejecución, 16 interrupciones controladas y cuatro fallos de historial, con verificación posterior y reintento. |
+| B4 | Pasaron los 20 casos de disponibilidad, incluidos los 17 añadidos en B4. La sonda distingue una instalación sin usuarios de una base incompatible. |
+
+### Regresión y alcance
+
+- Backend en Release con SDK 10.0.404 y advertencias como errores. Cero errores y advertencias de compilación. xUnit 151/151 sin omisiones. Formato completo de ambos proyectos verificado sin cambios. GET /api/health respondió 200 en 5087. La comprobación del CLI y la prueba del snapshot descartan diferencias pendientes del modelo.
+- Interfaz con lint, TypeScript y build de Vite correctos. Vitest 41/41 y Playwright 120/120 en Chromium en los cuatro anchos. Total local de 312 pruebas aprobadas.
+- El aislamiento impidió localizar el CLI ya restaurado y el navegador de Playwright. Los 120 primeros intentos de navegador fallaron al lanzarlo. Se verificó la instalación existente y se repitió la suite completa con acceso a esa caché. No se instalaron dependencias ni cambiaron los controles de prueba. VSTest informó del uso de un directorio temporal privado y Node de la preferencia de FORCE_COLOR sobre NO_COLOR.
+- **CI remota pendiente.** El [flujo actual](../.github/workflows/ci.yml) compila el backend y comprueba la ruta de vida. La ejecución de xUnit en CI sigue pendiente. Los resultados anteriores son locales.
+- Las migraciones de prueba se limitaron a archivos desechables. Se conservaron el stash 78ceefb y .gitattributes. B5 solo actualiza este seguimiento y el modelo de datos. T07-C queda fuera del cierre.
