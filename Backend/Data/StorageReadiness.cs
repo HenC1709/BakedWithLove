@@ -1,10 +1,26 @@
 using System.Net;
 using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
 
 namespace BakedWithLove.Api.Data;
 
 public static class StorageReadiness
 {
+    private sealed record RequiredSchema(string[] Migrations, HashSet<(string Table, string Column)> Columns);
+
+    private static readonly Lazy<RequiredSchema> Expected = new(() =>
+    {
+        var options = new DbContextOptionsBuilder<BakedWithLoveDbContext>().UseSqlite().Options;
+        using var db = new BakedWithLoveDbContext(options);
+        var migrations = db.Database.GetMigrations().Order(StringComparer.Ordinal).ToArray();
+        var columns = db.Model.GetRelationalModel().Tables
+            .SelectMany(table => table.Columns.Select(column => (table.Name, column.Name)))
+            .ToHashSet();
+        columns.Add(("__EFMigrationsHistory", "MigrationId"));
+        columns.Add(("__EFMigrationsHistory", "ProductVersion"));
+        return new RequiredSchema(migrations, columns);
+    });
+
     public static void MapHealthEndpoints(this IEndpointRouteBuilder app)
     {
         app.MapGet("/api/health", () => Results.Ok(new { status = "ok" }));
@@ -22,7 +38,7 @@ public static class StorageReadiness
             var path = SqliteStorage.ResolvePath(configuration["Storage:DatabasePath"]);
             var photos = configuration["Storage:PhotosPath"];
             var cancelled = context.RequestAborted;
-            var probe = Task.Run(() => CanReadCatalog(path) && CanUsePhotos(photos), cancelled);
+            var probe = Task.Run(() => CanReadDatabase(path) && CanUsePhotos(photos), cancelled);
             if (await probe.WaitAsync(TimeSpan.FromSeconds(2), cancelled))
                 return Results.Ok(new { status = "ready" });
         }
@@ -35,9 +51,13 @@ public static class StorageReadiness
         return Results.Json(new { status = "unavailable" }, statusCode: StatusCodes.Status503ServiceUnavailable);
     }
 
-    private static bool CanReadCatalog(string path)
+    private static bool CanReadDatabase(string path)
     {
         if (!File.Exists(path))
+            return false;
+
+        var expected = Expected.Value;
+        if (expected.Migrations.Length == 0)
             return false;
 
         using var connection = new SqliteConnection(new SqliteConnectionStringBuilder
@@ -48,21 +68,39 @@ public static class StorageReadiness
             DefaultTimeout = 1
         }.ToString());
         connection.Open();
+        using var snapshot = connection.BeginTransaction(deferred: true);
         using var command = connection.CreateCommand();
-        // LIMIT 0 obliga a resolver columnas sin recorrer los productos ni sus combinaciones.
+        command.Transaction = snapshot;
+        command.CommandText = "SELECT MigrationId FROM main.__EFMigrationsHistory ORDER BY MigrationId COLLATE BINARY";
+        using (var reader = command.ExecuteReader())
+        {
+            foreach (var id in expected.Migrations)
+                if (!reader.Read() || reader.GetValue(0) is not string applied || applied != id)
+                    return false;
+            if (reader.Read())
+                return false;
+        }
+
         command.CommandText = """
-            SELECT p.Id, r.DraftVersion, a.StockVersion, e.PriceCop, ps.Slot, s.Code,
-                   w.Weekday, d.LocalDate, f.Id
-            FROM Products p, Revisions r, Availabilities a, ProductEntries e, ProductSlots ps,
-                 Slots s, WeeklyDays w, SpecialDays d, Photos f LIMIT 0;
+            SELECT t.name, c.name
+            FROM main.sqlite_schema AS t JOIN pragma_table_xinfo(t.name, 'main') AS c
+            WHERE t.type = 'table'
             """;
-        command.ExecuteNonQuery();
+        var missing = new HashSet<(string, string)>(expected.Columns);
+        using (var reader = command.ExecuteReader())
+        {
+            while (reader.Read())
+                missing.Remove((reader.GetString(0), reader.GetString(1)));
+        }
+        if (missing.Count != 0)
+            return false;
+
         command.CommandText = """
-            SELECT 1 FROM SiteState WHERE Id = 1 AND Sequence >= 0
-              AND (SELECT MigrationId FROM __EFMigrationsHistory ORDER BY MigrationId DESC LIMIT 1)
-                  = '20261215013445_InitialCatalogPersistence';
+            SELECT Id, Sequence FROM main.SiteState LIMIT 2
             """;
-        return command.ExecuteScalar() is 1L;
+        using var state = command.ExecuteReader();
+        return state.Read() && state.GetValue(0) is 1L &&
+            state.GetValue(1) is long sequence && sequence >= 0 && !state.Read();
     }
 
     private static bool CanUsePhotos(string? root)

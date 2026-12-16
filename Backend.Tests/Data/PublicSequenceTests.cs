@@ -16,7 +16,7 @@ public sealed class PublicSequenceTests : IDisposable
         SqliteStorage.Configure(builder, Path.Combine(directory.FullName, "catalog.db"));
         options = builder.Options;
         using var db = new BakedWithLoveDbContext(options);
-        db.Database.Migrate();
+        db.Database.Migrate(CatalogSchema.Initial);
     }
 
     [Fact]

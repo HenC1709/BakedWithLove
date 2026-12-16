@@ -166,3 +166,119 @@ Objetivo y aceptación. Conservar las 89 pruebas de A–E, ejecutar las comproba
 Validación local. 93/93 pruebas xUnit, cuatro nuevas y ninguna omitida. Release con advertencias como errores, formato de ambos proyectos y Test-ApiHealth en 5087 correctos. El CLI 10.0.16 confirmó que el modelo coincide con el snapshot. Persiste el aviso de VSTest sobre el directorio temporal. Sin CI remota ni pruebas web.
 
 **Pendientes fuera de T06.** Revisar índices de las relaciones futuras en T07, retención y consultas comerciales en S8, archivos fotográficos en S10 y volumen, permisos y restauración operativa en S11. No se modificó la base persistente.
+
+## T07-A · Modelo de Identity y políticas · 15 de diciembre de 2026
+
+Objetivo tras el cierre local de T06. Integrar Identity en el contexto aprobado y verificar autoría, índices y permisos independientes. Alcance local limitado al modelo y al registro de servicios. La [arquitectura](ARQUITECTURA.md) recoge el registro y el [modelo de datos](MODELO-DATOS.md#identity-y-autoría-en-t07-a) detalla los índices.
+
+- [Seis casos nuevos](../Backend.Tests/Authentication/EditorialIdentityTests.cs) comprueban la resolución de UserManager sin roles, la inactividad inicial, las claves TEXT, la protección de autoría, los índices y las tres políticas. Prueban que un permiso no habilita los demás y que un rol homónimo o una identidad anónima no bastan. Solo se utilizaron identidades sintéticas en memoria.
+- Las 93 pruebas de T06 conservan su cobertura sobre la migración inicial en archivos temporales. La prueba de esquema contrasta FK y borrados con el snapshot de T06. [La prueba de diferencias](../Backend.Tests/Data/MigrationTests.cs) exige exactamente las cuatro tablas, cinco índices y la FK de autoría previstos. No se desactivaron advertencias de EF. El modelo actual tiene cambios pendientes por diseño.
+- Antes de cerrar la futura T07-B, recuperar la comprobación de igualdad completa del snapshot, probar el esquema más reciente además del histórico, revisar los disparadores de Revisions, conciliar autores y actualizar la versión esperada de /api/ready. No se generó migración en A.
+
+### Observaciones adicionales del Senior Developer
+
+| ID | Prioridad | Responsable | Estado y criterio de aceptación |
+|---|---|---|---|
+| SEG-13 | Media | T07-E | Pendiente de validación comercial de AUT-06. Cerrar globalmente desconectaría computador y teléfono. Acordar el alcance del cierre antes de implementarlo y verificar ambos dispositivos. |
+| SEG-14 | Alta | T07-G | Pendiente de definir AUT-08. Daniel deberá introducir la contraseña de forma privada sin acceder a la consola del servidor. Exigir código temporal de un solo uso y comprobar que el operador y los registros no reciben credenciales. |
+| SEG-15 | Alta | T07-F | Pendiente. Comprobar uniformidad de estado, cuerpo y cabeceras para credenciales incorrectas y cuentas inexistentes, desactivadas o bloqueadas. Comparar tiempos con pruebas específicas y mitigar diferencias que permitan identificar cuentas. |
+
+### Validación local de T07-A
+
+El entorno aislado denegó el acceso a NuGet.Config y la revisión automática rechazó inicialmente la restauración. Tras autorización expresa se ejecutó dotnet restore Backend.Tests. Release con -warnaserror sin errores ni advertencias. xUnit 99/99 sin omisiones, formato de ambos proyectos y GET /api/health en 5087 correctos. Persiste el aviso informativo de VSTest sobre el directorio temporal. La CI remota continúa pendiente. No se configuraron cookies ni Data Protection, no se crearon cuentas y no se inició T07-B.
+
+## T07-B1 · Generación e inspección SQL · 15 de diciembre de 2026
+
+**Solo para revisión. No ejecutar los scripts de B1.** EF Core 10.0.16 generó [AddAdministrativeIdentity](../Backend/Data/Migrations/20261216002831_AddAdministrativeIdentity.cs), su Designer y el snapshot. Se conservaron sin editar el [avance](sql/T07-B1/AddAdministrativeIdentity.Up.sql) y la [reversión](sql/T07-B1/AddAdministrativeIdentity.Down.sql) entre T06 y B1. Los números de línea corresponden a esos archivos. Los efectos descritos se deducen del SQL, sin aplicarlo.
+
+| Fase | Up | Down |
+|---|---|---|
+| Primera transacción | 1–83. Crea Identity, índices y copia de Revisions. | 1–36. Elimina Identity y el índice de autor antes de crear la copia sin la FK. |
+| Sustitución | FK desactivadas en 85, transacción 87–92, reactivadas en 94. | FK desactivadas en 38, transacción 40–45, reactivadas en 47. |
+| Índices e historial | 96–107. Índices. Inserción en historial en 109–110 fuera del bloque. | 49–58. Índices. Borrado del historial en 60–61 fuera del bloque. |
+
+Ambas copias omiten DraftKey en el INSERT y conservan su expresión, los cinco CHECK y las dos FK autorreferentes. El índice único parcial del borrador solo se restablece en la tercera transacción. Up crea IX_Revisions_AuthorId dos veces, en 48 sobre la tabla antigua y en 97 sobre la nueva. La primera creación es redundante. Las tres FK dependientes de Identity usan CASCADE y la autoría usa NO ACTION implícito.
+
+| ID | Prioridad | Seguimiento | Evidencia y corrección necesaria |
+|---|---|---|---|
+| SEG-16 | Crítica | Abierta · B2/B3 | Tres confirmaciones separadas e historial fuera de ellas. Una interrupción puede dejar una copia intermedia, índices ausentes o historial desfasado. Diseñar un cambio atómico con control del historial o un procedimiento recuperable probado. Verificar FK en la conexión, ejecutar foreign_key_check con rechazo ante filas y ensayar fallos entre fases. |
+| SEG-17 | Alta | Abierta · B2/B3 | Down 2–8 elimina claims, logins, tokens y usuarios. Con FK activas y autores referenciados, DROP TABLE AspNetUsers puede fallar en 8. Retirar primero la FK reconstruyendo Revisions, proteger los datos administrativos con un respaldo recuperable y evitar una reversión destructiva sin autorización. |
+| SEG-18 | Alta | Abierta · B2/B3 | Up no valida autores antes de tocar Revisions. AspNetUsers se crea vacía. Con FK activas la copia 79–81 rechazaría autores sin cuenta después del índice de 48. Sin FK activas no hay rechazo garantizado. Exigir comprobación bloqueante al inicio de Up bajo exclusión de escritores, antes de todo DDL sobre Revisions. Sin identidades verificadas, rechazar cualquier revisión de T06. Con conciliación autorizada, exigir coincidencia exacta de todos los AuthorId antes de continuar. |
+
+**SEG-01 y SEG-11 siguen abiertos.** Ningún script gestiona disparadores. DROP TABLE elimina los tres de Revisions. Otros quince referencian la tabla y pueden impedir el renombrado de la copia. Retirar y reinstalar el conjunto versionado de veinte dentro de la operación protegida y comparar definiciones y comportamiento. Los dos restantes protegen inserción y borrado de SiteState. SEG-02 queda pendiente de validación física. SEG-09 se reserva para B4. Referencias sobre [DROP TABLE y FK](https://www.sqlite.org/foreignkeys.html) y [reconstrucción de tablas](https://www.sqlite.org/lang_altertable.html#making_other_kinds_of_table_schema_changes).
+
+Release antes y después de generar, sin errores ni advertencias. El CLI confirmó la coincidencia del modelo y el snapshot. SHA-256 de InitialCatalogPersistence y su Designer sin cambios, también verificados contra 6a7cf5e. No se ejecutaron migraciones ni pruebas sobre bases. La prueba transitoria de T07-A que esperaba diez diferencias ya no corresponde al nuevo snapshot. Su adaptación y las pruebas de integración quedan fuera de B1.
+
+## T07-B2 · Reconstrucción transaccional · 15 de diciembre de 2026
+
+**Revisión estática. Aplicación pendiente de autorización.** [Up corregido](sql/T07-B2/AddAdministrativeIdentity.Up.sql) y [Down corregido](sql/T07-B2/AddAdministrativeIdentity.Down.sql). Los dos scripts de B1 se conservan como evidencia. [La migración](../Backend/Data/Migrations/20261216002831_AddAdministrativeIdentity.cs) delega la [reconstrucción](../Backend/Data/Migrations/20261216002831_AddAdministrativeIdentity.Rebuild.cs) y congela [los disparadores de esta versión](../Backend/Data/Migrations/20261216002831_AddAdministrativeIdentity.Guards.cs).
+
+| Riesgo | Prioridad | Control implementado y verificación pendiente |
+|---|---|---|
+| SEG-16 | Crítica | Cada script tiene una transacción. La primera escritura crea la tabla de control en main y reserva el escritor antes de leer autores. En B3 verificar contención e interrupciones al copiar, sustituir y restaurar. |
+| SEG-17 | Alta | **Down destruye cuentas, permisos, asociaciones y tokens.** Reconstruye Revisions sin la FK antes de eliminar Identity (283–289). Requiere autorización y respaldo recuperable del conjunto administrativo. Reaplicar Up no recupera esas cuentas. |
+| SEG-18 | Alta | Up 61–64 exige una cuenta para cada AuthorId antes de retirar el primer disparador (87). AspNetUsers nace vacía. Toda base T06 con revisiones se rechaza hasta contar con un procedimiento autorizado de conciliación. No se reasigna autoría. |
+| SEG-19 | Crítica | El cambio físico y el historial se confirman juntos. Up inserta el historial en 352–353 y confirma en 355. Down lo retira en 298–299 y confirma en 301. Pendiente comprobar ambos estados después de interrumpir el proceso. |
+| SEG-20 | Alta | Ningún script desactiva FK. Se exige foreign_keys=1 y se evalúa pragma_foreign_key_check antes y después. Las conexiones de trabajo ya usan Foreign Keys=True y Pooling=False. En B3 provocar un fallo, descartar la conexión y comprobar la siguiente apertura. |
+
+Los controles insertan NULL en una columna NOT NULL con INSERT OR ROLLBACK solo si detectan un fallo. Así una referencia inválida aborta la transacción. Las definiciones de T06 se retiran por nombre, se rechazan disparadores adicionales en las tablas afectadas y se reinstalan las veinte protecciones. Las seis copias temporales conservan Revisions, SiteState, ProductEntries, ProductSlots, WeeklyDays y SpecialDays. Se desvinculan los punteros y se vacían primero las filas dependientes para evitar cascadas. La restauración conserva la secuencia y copia las revisiones en una sentencia, con sus dos relaciones históricas, cinco CHECK y DraftKey calculada. Se comparan las seis tablas en ambos sentidos mediante EXCEPT antes de eliminar las copias. Reservar espacio para temporales y WAL. El índice de autor se crea una sola vez en Up.
+
+### Recuperación ante fallo o interrupción
+
+1. Mantener la API fuera de servicio y excluir otros escritores. Usar un ejecutor que se detenga ante el primer error y respete la transacción completa. No ejecutar fragmentos ni continuar tras un error. Ante fallo, revertir si la transacción sigue abierta y cerrar y descartar la conexión. Si se ha perdido la confirmación, tratar el resultado como desconocido.
+2. Preservar los archivos y auxiliares WAL. Reabrir desde una conexión nueva sin pooling y con FK activas. Exigir foreign_keys=1, integrity_check=ok y foreign_key_check sin filas. Verificar ausencia de bwl_IdentityGuard en main. Si queda un bloqueo del migrador, comprobar primero que ningún proceso siga migrando.
+3. Contrastar el historial y el esquema. T06 debe tener solo la inicial, 10 tablas propias, 8 índices explícitos, 12 FK y ninguna FK de autor. B2 debe tener ambas migraciones, 14 tablas propias, 13 índices y 16 FK, incluida la de autor. Comparar las 20 definiciones, las revisiones, sus autores, versiones, punteros, secuencia y datos dependientes con la referencia previa.
+4. Si coincide el origen íntegro, corregir la causa y solicitar una nueva ejecución. Si coincide el destino íntegro, registrar la confirmación y evitar repetirla. Ante discrepancia o daño, mantener el servicio cerrado, restaurar un [respaldo consistente](ARQUITECTURA.md#per-09--procedimiento-de-respaldo-con-wal) en aislamiento y repetir los controles. No editar el historial para encubrir un fallo. Tras recuperar una base anterior, revisar accesos antes de reabrir.
+
+**Evidencia local.** Release con advertencias como errores y formato correctos. EF 10.0.16 confirma que modelo y snapshot coinciden. Inspección de los límites, orden, controles e índices en los dos scripts y comparación textual de 20/20 definiciones por sentido contra el SQL inicial. SHA-256 intactos en B1, migración inicial y Designer. No se aplicó SQL ni se ejecutaron pruebas físicas. SEG-01, SEG-11 y SEG-16 a SEG-20 quedan pendientes de comprobación operativa. SEG-09 y la adaptación de las pruebas siguen fuera de B2.
+
+## T07-B3 · Validación física en SQLite
+
+### Sincronización y alcance
+
+Antes de editar, HEAD a2e6ce1 compartía árbol con 0132aae. Su segundo padre 9729738 coincidía con las referencias locales main y origin/main. Sin conflictos en el índice. Los hashes de los 14 archivos modificados y 13 adicionales coincidían con stash@{0} (78ceefb) y su tercer padre. Se conservó el stash y no se consultó el remoto.
+
+Los [35 casos de B3](../Backend.Tests/Data/IdentityMigrationTests.cs) utilizan archivos SQLite en directorios temporales independientes. La instalación limpia ejecuta Database.Migrate. Desde T06 se usan el migrador real de EF y los scripts exportados de B2 copiados al directorio de pruebas. Se ejecutan completos en el recorrido ordinario. Para inyectar datos o fallos se separan sentencias en puntos precisos del script o se interceptan comandos de EF. Los originales no cambian.
+
+- [Catálogo](../Backend.Tests/Data/IdentityMigrationCatalog.cs). Dos publicaciones, borrador restaurado, dos autores, tres franjas, producto agotado con versión 9, semana, excepción, fotografía con comprobación de bytes y Sequence 42. Se comparan todas las filas de las diez tablas y se reconstruye el dominio tras reabrir. Solo en el ensayo se insertan cuentas sintéticas inactivas después de crear AspNetUsers y antes de comprobar la autoría.
+- [Integridad](../Backend.Tests/Data/IdentityMigrationIntegrity.cs). T06 conserva 10 tablas propias, 8 índices y 12 FK. B2 presenta 14, 13 y 16 respectivamente. Se comprueban columnas, unicidad, índices parciales, políticas de borrado, integrity_check correcto, foreign_key_check vacío, WAL, FK activas, FULL, timeout de cinco segundos, caché privada y pooling desactivado.
+- [Recuperación](../Backend.Tests/Data/IdentityMigrationRollback.cs). Interrupciones con las seis copias presentes, después de eliminar Revisions, durante la restauración de filas y durante la reinstalación de disparadores. El ejecutor de scripts revierte ante la excepción inyectada y EF gestiona su propia transacción. Otro disparador temporal fuerza ROLLBACK al escribir el historial. Se comparan esquema, historial, catálogo y, en Down, datos administrativos en la conexión original y al reabrir. Los 20 reintentos completaron la transición.
+
+### Estado individual
+
+| Riesgo | Prioridad | Evidencia y límites |
+|---|---|---|
+| SEG-01 | Crítica | Verificado. Coinciden las 20 definiciones y se rechazan las 20 mutaciones protegidas tras Up, Down y reaplicación. |
+| SEG-02 | Alta | Verificado. Los cinco índices nuevos aparecen en los planes de consulta. Se validan unicidad, DraftKey y los cinco CHECK de Revisions. |
+| SEG-09 | Alta | Verificado localmente en B4 mediante la matriz HTTP. |
+| SEG-11 | Alta | Verificado con autores sintéticos. Se conservan autoría, versiones, origen y restauración. Se impiden borrado del autor referenciado y autoría huérfana. |
+| SEG-16 | Crítica | Verificado ante 16 fallos inyectados. No se simuló corte eléctrico ni terminación del proceso. |
+| SEG-17 | Alta | Parcial. Down confirmado conserva catálogo y elimina Identity. El rollback conserva también cuentas y datos administrativos. Pendiente validar el procedimiento de reversión con respaldo autorizado. |
+| SEG-18 | Alta | Parcial. Rechazo sin cambios persistentes, segundo escritor bloqueado con SQLITE_BUSY y éxito con autores sintéticos. Sigue pendiente la conciliación real. |
+| SEG-19 | Crítica | Verificado en cuatro fallos de historial. Esquema e historial se recuperaron juntos sin bloqueo residual. |
+| SEG-20 | Alta | Verificado. Una FK diferida inválida activa invalid_references. Se rechaza y descarta la conexión con FK desactivadas. La siguiente las exige. |
+| SEG-21 | Alta | Verificado. Sin residuos bwl_* en main ni temp tras éxito o fallo. Alterar la copia temporal de Sequence activa catalog_changed y preserva el origen. |
+| SEG-22 | Crítica | Verificado localmente con EF y los scripts Up y Down. El ejecutor externo debe detenerse y revertir al primer error. |
+
+### Incidencias y resultado
+
+La compilación inicial falló por una referencia transitiva a Identity ausente en los artefactos de pruebas. Se restauraron las dependencias aprobadas. La primera ejecución dio 94/99. Cinco pruebas comparaban T06 con el snapshot nuevo o esperaban diferencias ya incorporadas. Se separó el modelo histórico del Designer inicial, se conservaron las diez diferencias entre versiones y se exigió la igualdad actual del snapshot. El respaldo T06 tiene exactamente una migración pendiente. También se corrigió una colisión de nombres local en las pruebas nuevas.
+
+Release con advertencias como errores, 134/134 pruebas sin omisiones y formato de ambos proyectos correctos. Persiste el aviso informativo de VSTest sobre el directorio temporal. Sin CI remota. Para repetir B3 tras restaurar dependencias, ejecutar `dotnet test Backend.Tests -c Release --no-restore --filter FullyQualifiedName~IdentityMigrationTests`.
+
+## T07-B4 · Disponibilidad y regresiones
+
+Objetivo y dependencia. Tras B3, la [sonda local](../Backend/Data/StorageReadiness.cs) contrasta el historial completo con el ensamblado y el esquema con el modelo EF. La [arquitectura](ARQUITECTURA.md#disponibilidad-y-almacenamiento-de-fotos-en-t06-e) describe los controles y los límites. El arranque y las sondas no crean bases ni aplican migraciones.
+
+| Escenario comprobado con Kestrel y archivos temporales | /api/health | /api/ready |
+|---|---|---|
+| Archivo ausente, vacío, corrupto o bloqueado en exclusiva | 200 | 503 |
+| Solo T06, sin historial, falta la inicial aunque esté la última, sustitución de un ID o migración posterior | 200 | 503 |
+| Falta una tabla o columna del catálogo o de Identity | 200 | 503 |
+| SiteState ausente o secuencia negativa | 200 | 503 |
+| Volumen de fotos configurado e incompleto | 200 | 503 |
+| Esquema vigente sin cuentas ni productos, dependencias disponibles | 200 | 200 |
+
+[Pruebas de disponibilidad](../Backend.Tests/Data/StorageReadinessTests.cs). Se verificó recuperación sin reinicio tras migración explícita de prueba, restitución del archivo, liberación del bloqueo y preparación del volumen. Cuatro peticiones concurrentes no cambiaron data_version. La prueba de bloqueo exigió respuesta en dos segundos. Se conservan no-store, acceso local y respuesta genérica. SQLite se abre en solo lectura. El volumen fotográfico conserva la prueba de escritura y borrado temporal.
+
+SEG-09 verificado localmente. SEG-16 se limita a fallos controlados. SEG-17 y SEG-18 siguen parciales hasta validar los procedimientos de respaldo, reversión y conciliación reales. Release sin advertencias ni errores, formato de ambos proyectos correcto y 151/151 pruebas sin omisiones (134 anteriores y 17 nuevas). Persiste el aviso informativo de VSTest sobre su directorio temporal. Sin CI remota.

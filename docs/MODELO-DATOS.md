@@ -108,7 +108,7 @@ El [contexto](../Backend/Data/BakedWithLoveDbContext.cs) aplica configuraciones 
 | Tabla | Clave primaria y restricciones | Claves foráneas y eliminación |
 |---|---|---|
 | SiteState | Id entero sin autogeneración, CHECK Id = 1 y semilla técnica única. Sequence entero no negativo y token. Punteros distintos si ambos tienen valor. | PublishedRevisionId y DraftRevisionId a Revisions, ambas NO ACTION. |
-| Revisions | Id GUID. Autor obligatorio, fecha de publicación nula en borrador y nunca anterior a creación. DraftVersion entero no negativo y token. PublishedAtUtc también token. Cortes enteros ordenados entre 0 y 1439. | BaseRevisionId y RestoredFromId opcionales a Revisions, sin autorreferencia directa, NO ACTION. AuthorId es escalar hasta T07. |
+| Revisions | Id GUID. Autor obligatorio, fecha de publicación nula en borrador y nunca anterior a creación. DraftVersion entero no negativo y token. PublishedAtUtc también token. Cortes enteros ordenados entre 0 y 1439. | BaseRevisionId y RestoredFromId opcionales a Revisions, sin autorreferencia directa, NO ACTION. AuthorId sigue sin FK en la base de T06. T07-A define la relación solo en el modelo EF. |
 | Products | Id GUID estable distinto de vacío. | Sin padre. La existencia de fichas o disponibilidad impide borrarlo. |
 | ProductEntries | (RevisionId, ProductId). Posición entera no negativa, categoría y visibilidad enumeradas, precio en COP entero no negativo o nulo. InitialAvailability y datos dietéticos opcionales. | RevisionId CASCADE, ProductId RESTRICT y PhotoId opcional NO ACTION. |
 | ProductSlots | (RevisionId, ProductId, Slot). | Par (RevisionId, ProductId) a ProductEntries CASCADE. Slot a Slots.Code RESTRICT. |
@@ -132,7 +132,7 @@ BusinessSchedule conserva también las reglas originales. Persistir únicamente 
 
 ### Índices adicionales a las claves
 
-Se desactivó la convención de índices automáticos de FK en este contexto. Revisar las nuevas relaciones de Identity y de futuros módulos al incorporarlas. Las claves compuestas ya permiten buscar por revisión y por ficha. Los dos punteros de la fila única no requieren índices.
+Se desactivó la convención de índices automáticos de FK en este contexto. Revisar las nuevas relaciones de futuros módulos al incorporarlas. Las claves compuestas ya permiten buscar por revisión y por ficha. Los dos punteros de la fila única no requieren índices.
 
 | Índices | Uso |
 |---|---|
@@ -144,6 +144,20 @@ Se desactivó la convención de índices automáticos de FK en este contexto. Re
 | Photos.StorageKey único | Evitar dos registros para el mismo objeto almacenado. |
 
 T06-F comprobó los planes con EXPLAIN QUERY PLAN sobre el esquema migrado sin estadísticas comerciales. La búsqueda por franja utilizó el índice de ProductSlots. Con franja y revisión, SQLite eligió la clave primaria por RevisionId y filtró la franja. Repetir la medición en S8 con las consultas de EF y datos representativos antes de cambiar índices.
+
+### Identity y autoría en T07-A
+
+[ApplicationUser](../Backend/Features/Authentication/ApplicationUser.cs) amplía IdentityUser con IsActive, inicialmente falso, y CreatedAtUtc en UTC. La [configuración](../Backend/Data/Configurations/IdentityConfiguration.cs) conserva la clave string de Identity. Revisions.AuthorId y AspNetUsers.Id se mapean a TEXT. La FK requerida usa ClientNoAction en EF y NO ACTION en SQLite para impedir que un borrado elimine revisiones o anule el autor. La compatibilidad de tipos no garantiza que existan los autores históricos. Antes de aplicar una futura FK, detectar referencias sin cuenta y detener la actualización si no se han conciliado.
+
+| Tabla prevista | Índice | Motivo |
+|---|---|---|
+| AspNetUsers | UserNameIndex único en NormalizedUserName y EmailIndex no único en NormalizedEmail | Identity aporta ambos. La identificación se hará por nombre. |
+| AspNetUserClaims | UserId explícito | Consultar los permisos de una cuenta. |
+| AspNetUserLogins | UserId explícito | La PK comienza por LoginProvider y no cubre la búsqueda por usuario. |
+| AspNetUserTokens | PK de UserId, LoginProvider y Name | El primer campo cubre UserId. No se añade un índice redundante. |
+| Revisions | AuthorId explícito | Consultar autoría y comprobar referencias al usuario. |
+
+La revisión corresponde a metadatos EF. La base migrada sigue en T06. Las tablas del almacén no habilitan por sí mismas inicios de sesión externos ni recuperación.
 
 ### Protección del esquema
 

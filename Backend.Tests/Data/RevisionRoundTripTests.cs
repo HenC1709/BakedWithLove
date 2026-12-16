@@ -23,7 +23,7 @@ public sealed class RevisionRoundTripTests : IDisposable
         SqliteStorage.Configure(builder, Path.Combine(directory.FullName, "test.db"));
         options = builder.Options;
         using var db = new BakedWithLoveDbContext(options);
-        db.Database.Migrate();
+        db.Database.Migrate(CatalogSchema.Initial);
     }
 
     [Fact]

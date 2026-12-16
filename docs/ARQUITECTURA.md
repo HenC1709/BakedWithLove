@@ -32,7 +32,11 @@ Abrir [Inicio](http://127.0.0.1:5173/). Comparar [salud directa](http://127.0.0.
 
 La revisión técnica aprobó el monolito modular en .NET 10 Minimal API, REST/JSON, EF Core 10, SQLite, ASP.NET Core Identity, xUnit y WebApplicationFactory. La demo continúa con datos locales. Ver [modelo de datos](MODELO-DATOS.md), [contratos HTTP](API-CONTRACTS.md) y [requisitos de Daniel](GESTION-CARTA.md). No se ha elegido alojamiento.
 
-En S7 T03–T05, [Features](../Backend/Features/) contiene el dominio en memoria. Catalog conserva la identidad comercial mediante ProductId. Publishing prepara revisiones sin aplicar escrituras. Availability controla el estado operativo por producto. Scheduling resuelve la hora de Bogotá con TimeProvider. [Backend.Tests](../Backend.Tests/) cubre dominio y persistencia. T06-E verifica vida y disponibilidad con Kestrel local. Siguen pendientes Identity y WebApplicationFactory.
+En S7 T03–T05, [Features](../Backend/Features/) contiene el dominio en memoria. Catalog conserva la identidad comercial mediante ProductId. Publishing prepara revisiones sin aplicar escrituras. Availability controla el estado operativo por producto. Scheduling resuelve la hora de Bogotá con TimeProvider. [Backend.Tests](../Backend.Tests/) cubre dominio y persistencia. T06-E verifica vida y disponibilidad con Kestrel local. T07-A incorpora el modelo de Identity. WebApplicationFactory queda para T08.
+
+[EditorialIdentity](../Backend/Features/Authentication/EditorialIdentity.cs) registra AddIdentityCore y el almacén EF en el contexto existente. El único paquete directo nuevo es Microsoft.AspNetCore.Identity.EntityFrameworkCore 10.0.16, de la misma versión que el proveedor. Se adoptó el [modelo de usuarios sin roles](https://learn.microsoft.com/en-us/aspnet/core/security/authentication/customize-identity-model?view=aspnetcore-10.0) porque el MVP asigna tres permisos individuales. Cada [política](https://learn.microsoft.com/en-us/aspnet/core/security/authorization/claims?view=aspnetcore-10.0) exige autenticación y un claim bwl:permission con el valor exacto edit, publish o availability. Ninguno implica los demás.
+
+Las políticas evalúan una identidad ya autenticada. Siguen pendientes la emisión de esa identidad, la comprobación de IsActive y la revocación de ARQ-02. El registro de servicios no aprovisiona usuarios ni expone rutas de autenticación.
 
 | Límite | Responsabilidad prevista |
 |---|---|
@@ -130,7 +134,9 @@ Las [pruebas de configuración](../Backend.Tests/Data/SqliteSettingsTests.cs) di
 
 ### Disponibilidad y almacenamiento de fotos en T06-E
 
-Consultar [las sondas](API-CONTRACTS.md#arq-07--vida-y-disponibilidad) directamente desde el host. El proxy de Vite es local. En producción bloquear /api/ready en el proxy público. La sonda abre SQLite en solo lectura, sin migrar ni crear la base. Comprueba la última migración, columnas representativas de las diez tablas y la fila de estado. Actualizar esta comprobación con cada migración. La sonda no audita todos los disparadores ni garantiza permisos de escritura de SQLite.
+Consultar [las sondas](API-CONTRACTS.md#arq-07--vida-y-disponibilidad) directamente desde el host. El proxy de Vite es local. En producción bloquear /api/ready en el proxy público. La sonda abre SQLite en solo lectura, sin migrar ni crear la base. Desde T07-B4 obtiene una sola vez los identificadores de migración del ensamblado mediante GetMigrations y las columnas mapeadas del modelo EF, sin conexión a la base operativa.
+
+En cada solicitud, una transacción de lectura diferida compara todos los MigrationId en orden ordinal, sin admitir ausencias ni identificadores adicionales. Comprueba mediante sqlite_schema y pragma_table_xinfo las tablas y columnas del catálogo e Identity, incluidas las calculadas, y las columnas del historial. SiteState debe tener una única fila con Id 1 y Sequence entero no negativo. Una base sin cuentas ni publicaciones puede estar lista. El control no exige que coincida la versión de herramienta ProductVersion ni sustituye las pruebas de índices, restricciones y disparadores de B3.
 
 SQLite espera hasta un segundo por contención en la sonda. El límite HTTP de dos segundos acota la espera de la respuesta. Una operación síncrona de disco ya iniciada puede terminar después. Usar almacenamiento local.
 
@@ -172,7 +178,7 @@ $database = Join-Path $folder 'bakedwithlove.db'
 if (Test-Path -LiteralPath $database) { throw 'Ya existe una base. Revisar antes de continuar.' }
 New-Item -ItemType Directory -Path $folder -Force -ErrorAction Stop | Out-Null
 $env:Storage__DatabasePath = $database
-dotnet tool run dotnet-ef -- database update InitialCatalogPersistence --project Backend
+dotnet tool run dotnet-ef -- database update AddAdministrativeIdentity --project Backend
 ```
 
-La aplicación no llama a EnsureCreated ni a Migrate. En bases existentes usar un destino de migración revisado para ese entorno. Volver a la versión cero elimina las tablas y su contenido. Reservar esa comprobación para las pruebas desechables de [T06-D](SPRINT-07.md).
+La aplicación no llama a EnsureCreated ni a Migrate. En bases existentes usar un destino de migración revisado para ese entorno. Volver a la versión cero elimina las tablas y su contenido. Reservar esa comprobación para las pruebas desechables de [T06-D](SPRINT-07.md). Una base detenida en T06 devuelve 503 en esta versión. Si contiene revisiones, la migración de Identity rechazará los autores sin conciliar. Consultar SEG-18 antes de planificar su actualización.

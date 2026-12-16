@@ -23,7 +23,7 @@ public sealed class RelationalSchemaTests : IDisposable
         var options = new DbContextOptionsBuilder<BakedWithLoveDbContext>();
         SqliteStorage.Configure(options, Path.Combine(directory.FullName, "schema.db"));
         db = new BakedWithLoveDbContext(options.Options);
-        db.Database.Migrate();
+        db.Database.Migrate(CatalogSchema.Initial);
         db.Database.OpenConnection();
     }
 
@@ -85,13 +85,13 @@ public sealed class RelationalSchemaTests : IDisposable
         Assert.Equal(20L, command.ExecuteScalar());
         command.CommandText = "PRAGMA foreign_key_check";
         Assert.Null(command.ExecuteScalar());
-        Assert.Equal(12, db.Model.GetEntityTypes().SelectMany(e => e.GetForeignKeys()).Count());
+        Assert.Equal(12, CatalogSchema.InitialModel(db).Tables.Sum(table => table.ForeignKeyConstraints.Count()));
     }
 
     [Fact]
     public void MigratedDeleteRulesMatchEveryModelRelationship()
     {
-        var expected = db.Model.GetRelationalModel().Tables.SelectMany(table =>
+        var expected = CatalogSchema.InitialModel(db).Tables.SelectMany(table =>
             table.ForeignKeyConstraints.SelectMany(fk => fk.Columns.Select((column, position) =>
                 $"{table.Name}.{column.Name}->{fk.PrincipalTable.Name}.{fk.PrincipalColumns[position].Name}:{fk.OnDeleteAction}")));
         using var command = db.Database.GetDbConnection().CreateCommand();

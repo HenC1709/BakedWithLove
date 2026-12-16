@@ -8,12 +8,15 @@ using BakedWithLove.Api.Features.Scheduling;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Metadata;
+using Microsoft.EntityFrameworkCore.Migrations.Operations;
+using static BakedWithLove.Api.Tests.Data.CatalogSchema;
 
 namespace BakedWithLove.Api.Tests.Data;
 
 public sealed class MigrationTests : IDisposable
 {
-    private const string Initial = "20261215013445_InitialCatalogPersistence";
     private readonly DirectoryInfo directory = Directory.CreateTempSubdirectory("bwl-migration-");
     private readonly DbContextOptions<BakedWithLoveDbContext> options;
 
@@ -80,7 +83,7 @@ public sealed class MigrationTests : IDisposable
     public void LatestMigratedGuardsMatchTheModel()
     {
         using var db = new BakedWithLoveDbContext(options);
-        db.Database.Migrate();
+        db.Database.Migrate(Initial);
         db.Database.OpenConnection();
         using var command = db.Database.GetDbConnection().CreateCommand();
         command.CommandText = "SELECT sql FROM sqlite_schema WHERE type='trigger'";
@@ -172,10 +175,23 @@ public sealed class MigrationTests : IDisposable
     }
 
     [Fact]
-    public void SnapshotMatchesTheCurrentModel()
+    public void SnapshotMatchesCurrentModelAndOnlyIdentityChangedSinceInitial()
     {
         using var db = new BakedWithLoveDbContext(options);
+        var current = db.GetService<IDesignTimeModel>().Model.GetRelationalModel();
         Assert.False(db.Database.HasPendingModelChanges());
+        var changes = db.GetService<IMigrationsModelDiffer>().GetDifferences(InitialModel(db), current);
+        Assert.Equal(10, changes.Count);
+        Assert.Equal(new[] { "AspNetUserClaims", "AspNetUserLogins", "AspNetUserTokens", "AspNetUsers" }.Order(),
+            changes.OfType<CreateTableOperation>().Select(t => t.Name).Order());
+        Assert.Equal(new[] { "EmailIndex", "UserNameIndex", "IX_AspNetUserClaims_UserId",
+            "IX_AspNetUserLogins_UserId", "IX_Revisions_AuthorId" }.Order(),
+            changes.OfType<CreateIndexOperation>().Select(i => i.Name).Order());
+        var author = Assert.Single(changes.OfType<AddForeignKeyOperation>());
+        Assert.Equal("Revisions", author.Table);
+        Assert.Equal("AuthorId", Assert.Single(author.Columns));
+        Assert.Equal("AspNetUsers", author.PrincipalTable);
+        Assert.Equal(ReferentialAction.NoAction, author.OnDelete);
     }
 
     public void Dispose() => directory.Delete(recursive: true);

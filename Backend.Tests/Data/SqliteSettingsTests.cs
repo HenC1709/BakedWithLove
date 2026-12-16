@@ -69,7 +69,7 @@ public class SqliteSettingsTests : IDisposable
         SqliteStorage.Configure(options, Path.Combine(directory.FullName, "conflicts.db"));
         using var first = new BakedWithLoveDbContext(options.Options);
         using var second = new BakedWithLoveDbContext(options.Options);
-        first.Database.Migrate();
+        first.Database.Migrate(CatalogSchema.Initial);
         first.Database.OpenConnection();
         second.Database.OpenConnection();
         var original = first.Set<SiteState>().Single();

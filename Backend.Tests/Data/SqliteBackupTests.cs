@@ -40,7 +40,7 @@ public sealed class SqliteBackupTests : IDisposable
 
         using (var source = Open(path))
         {
-            source.Database.Migrate();
+            source.Database.Migrate(CatalogSchema.Initial);
             source.Database.OpenConnection();
             var connection = (SqliteConnection)source.Database.GetDbConnection();
             using var command = connection.CreateCommand();
@@ -83,7 +83,8 @@ public sealed class SqliteBackupTests : IDisposable
         Assert.Equal("ok", check.ExecuteScalar());
         check.CommandText = "PRAGMA foreign_key_check";
         Assert.Null(check.ExecuteScalar());
-        Assert.Empty(db.Database.GetPendingMigrations());
+        Assert.Equal(CatalogSchema.Initial, Assert.Single(db.Database.GetAppliedMigrations()));
+        Assert.Equal(CatalogSchema.Identity, Assert.Single(db.Database.GetPendingMigrations()));
         var state = db.Set<SiteState>().Single();
         Assert.Equal(1, state.Sequence);
         Assert.Equal(draft.Id, state.PublishedRevisionId);
