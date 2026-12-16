@@ -1,5 +1,4 @@
 using BakedWithLove.Api.Data;
-using BakedWithLove.Api.Data.Configurations;
 using BakedWithLove.Api.Data.Entities;
 using BakedWithLove.Api.Features.Availability;
 using BakedWithLove.Api.Features.Catalog;
@@ -24,15 +23,7 @@ public sealed class RevisionRoundTripTests : IDisposable
         SqliteStorage.Configure(builder, Path.Combine(directory.FullName, "test.db"));
         options = builder.Options;
         using var db = new BakedWithLoveDbContext(options);
-        db.Database.OpenConnection();
-        using var command = db.Database.GetDbConnection().CreateCommand();
-        command.CommandText = db.Database.GenerateCreateScript();
-        command.ExecuteNonQuery();
-        foreach (var statement in SchemaGuards.Statements())
-        {
-            command.CommandText = statement;
-            command.ExecuteNonQuery();
-        }
+        db.Database.Migrate();
     }
 
     [Fact]

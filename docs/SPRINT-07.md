@@ -88,21 +88,21 @@ Usar las franjas de T03 y el contrato T02 para determinar fecha, jornada efectiv
 - El frontend no cambió. No se repitieron Playwright, ESLint ni la compilación web. CI remota pendiente. Las pruebas de xUnit se añadirán al flujo en T08.
 - T01 a T05 completas en su alcance técnico. No se han creado migraciones, cuentas ni rutas comerciales. Falta guardar el modelo y verificar restricciones reales en T06, proteger el acceso en T07 e integrar las pruebas HTTP en T08.
 
-## T06 · Persistencia · avance A a D
+## T06 · Persistencia · cierre técnico A a F
 
 Alcance aprobado el 14 de diciembre de 2026 tras el commit 26c2951. A configura EF Core 10 y verifica SQLite. B fija las relaciones y protege el historial. Dependen del dominio y contratos anteriores. El [modelo relacional](MODELO-DATOS.md) recoge restricciones, índices y eliminaciones. La [arquitectura](ARQUITECTURA.md) detalla conexión y respaldo con WAL.
 
-| ID | Prioridad | Criterio | Responsable | Estado y evidencia |
-|---|---|---|---|---|
-| PER-01 | Alta | Única fila de SiteState | B, D | Verificado en B y D. PK, CHECK, semilla y disparadores. OnlyTechnicalRowsExistAndStateCannotBeDuplicatedOrRemoved. MigratedStateRemainsUnique confirma la protección en la base migrada. |
-| PER-02 | Alta | Borrados explícitos | B | Verificado. Las 12 FK tienen política explícita. Pruebas de cascada, restricción y rechazo de borrado con puntero rastreado. |
-| PER-03 | Alta | Inmutabilidad de revisiones publicadas | B, D | SQL y EF protegidos en el esquema temporal. PublishedRowsAreProtectedEvenWhenBypassingChangeTracking y PhotoReferencedByPublishedContentCannotBeReplaced. D comprobó las 20 definiciones instaladas y el rechazo de modificaciones tras reabrir. |
-| PER-04 | Alta | Reconstrucción fiel del dominio | C, F | Verificado en C mediante [seis pruebas](../Backend.Tests/Data/RevisionRoundTripTests.cs) con SQLite temporal. F deberá repetir sobre el esquema migrado. |
-| PER-05 | Alta | Incremento atómico de Sequence | B, E, F | Estrategia documentada en el modelo. E probará escritores simultáneos y rollback. Pendiente demostrar que no se pierden incrementos. |
-| PER-06 | Alta | Configuración efectiva por archivo, conexión y comando | A | Verificado por IndependentConnectionsEnforceStoragePolicy. StaleTokenAndBusyWriterAreDifferentFailures distingue conflicto de EF y SQLITE_BUSY. |
-| PER-07 | Media | Evitar entidades duplicadas | B | Revisado en el modelo. Se reutilizan Availability, WeeklyDay y SpecialDay. La ficha relacional separa las asignaciones del conjunto inmutable. |
-| PER-08 | Media | Justificar índices | B, F | Ocho índices explícitos con finalidad documentada. SchemaHasOnlyThePlannedIndexesAndRelations comprueba recuentos y claves foráneas. F revisará planes con las consultas disponibles. |
-| PER-09 | Alta | Respaldo consistente con WAL | A, F, S11 | Procedimiento documentado en arquitectura. Quedan el ensayo técnico de recuperación y la validación operativa. |
+| ID | Prioridad | Criterio | Responsable | Estado | Evidencia |
+|---|---|---|---|---|---|
+| PER-01 | Alta | Única fila de SiteState | B, D, F | Resuelta | MigratedStateRemainsUnique y OnlyTechnicalRowsExistAndStateCannotBeDuplicatedOrRemoved verifican la semilla y rechazan otra fila, reemplazo y borrado. |
+| PER-02 | Alta | Borrados explícitos | B, F | Resuelta | MigratedDeleteRulesMatchEveryModelRelationship compara las 12 FK físicas y sus reglas con EF, incluida la clave compuesta. Se ejercitan cascadas y rechazos. |
+| PER-03 | Alta | Inmutabilidad de revisiones publicadas | B, D, F | Resuelta | Los 20 disparadores coinciden con el modelo. Se rechazan mutaciones por SQL y EF en revisiones, fichas, horarios y fotos después de migrar. |
+| PER-04 | Alta | Reconstrucción fiel del dominio | C, F | Resuelta | Las [seis pruebas de reconstrucción](../Backend.Tests/Data/RevisionRoundTripTests.cs) usan la migración y validan versiones, identidades, horarios e invariantes. |
+| PER-05 | Alta | Incremento atómico de Sequence | B, E, F | Resuelta | [Cuatro escritores y rollback](../Backend.Tests/Data/PublicSequenceTests.cs) sobre esquema migrado. La integración con publicaciones e idempotencia corresponde a S8. |
+| PER-06 | Alta | Configuración efectiva por archivo, conexión y comando | A, E, F | Resuelta | [EmptyFileMigrationPreservesPolicyOnNewConnections](../Backend.Tests/Data/SqliteSettingsTests.cs) verifica dos aperturas posteriores. Se mantiene la distinción entre token vencido y SQLITE_BUSY. |
+| PER-07 | Media | Evitar entidades duplicadas | B | Resuelta | Revisión del modelo. Se reutilizan Availability, WeeklyDay y SpecialDay. La ficha relacional permite reconstruir el conjunto inmutable de franjas. |
+| PER-08 | Media | Justificar índices | B, F | Parcial | [CatalogQueriesUseThePlannedIndexes](../Backend.Tests/Data/RelationalSchemaTests.cs) comprueba los ocho índices con consultas de referencia. Pendiente contrastar con las consultas y volúmenes de S8. |
+| PER-09 | Alta | Respaldo consistente con WAL | A, F, S11 | Parcial | [Recuperación desde WAL](../Backend.Tests/Data/SqliteBackupTests.cs) verificada para SQLite. Falta el ensayo operativo del conjunto completo en S11. |
 
 ### Evidencias de A y B
 
@@ -126,17 +126,43 @@ Validación local del 14 de diciembre de 2026. Release con -warnaserror sin adve
 
 Objetivo tras aprobar C. Reproducir el esquema y las protecciones sin depender de la configuración futura del dominio. La [migración inicial](../Backend/Data/Migrations/20261215013445_InitialCatalogPersistence.cs) se generó con el CLI local. Se inspeccionaron los scripts de avance y reversión y se probaron con [SQLite temporal mediante el migrador de EF](../Backend.Tests/Data/MigrationTests.cs). No se aplicó ningún cambio a una base persistente de desarrollo o producción.
 
-| Criterio | Evidencia |
-|---|---|
-| MIG-01 | Manifiesto local 10.0.16, misma versión que el proveedor y Design. Tras ubicar el manifiesto en .config fue necesario ejecutar dotnet tool restore. Herramienta global intacta. |
-| MIG-02 | Up instala 20 disparadores después de las semillas. LatestMigratedGuardsMatchTheModel compara el SQL instalado con las reglas actuales. |
-| MIG-03 | Down elimina protecciones y tablas por dependencia. DownAndUpRebuildTheInitialSchemaInADisposableFile verifica retorno a cero y reconstrucción. La reversión elimina datos. |
-| MIG-04 | Directorio temporal aislado por prueba y [procedimiento de desarrollo](ARQUITECTURA.md#preparar-la-base-de-desarrollo). Pendiente validar los permisos del volumen definitivo. |
-| MIG-05 | Diez tablas propias, doce FK, ocho índices explícitos, fila única de estado y tres franjas. Sin catálogo inicial. integrity_check correcto, foreign_key_check vacío, WAL, FULL y FK activas. |
-| MIG-06 | Tres aplicaciones sobre el mismo archivo conservan una única entrada de historial y un borrador sintético con su versión y disponibilidad inicial. |
-| MIG-07 | El arranque sigue sin migrar automáticamente. Salud independiente de la base. |
-| MIG-08 | El snapshot coincide con el modelo según xUnit y migrations has-pending-model-changes. Repetir las pruebas tras cambios futuros y revisar las reconstrucciones de SQLite. |
+| Criterio | Estado | Evidencia |
+|---|---|---|
+| MIG-01 | Resuelta | Manifiesto local 10.0.16, misma versión que el proveedor y Design. Tras ubicar el manifiesto en .config fue necesario ejecutar dotnet tool restore. Herramienta global intacta. |
+| MIG-02 | Resuelta | Up instala 20 disparadores después de las semillas. LatestMigratedGuardsMatchTheModel compara el SQL instalado con las reglas actuales. |
+| MIG-03 | Resuelta | Down elimina protecciones y tablas por dependencia. DownAndUpRebuildTheInitialSchemaInADisposableFile verifica retorno a cero y reconstrucción. La reversión elimina datos. |
+| MIG-04 | Parcial | Directorio temporal aislado por prueba y [procedimiento de desarrollo](ARQUITECTURA.md#preparar-la-base-de-desarrollo). Pendiente validar los permisos del volumen definitivo. |
+| MIG-05 | Resuelta | Diez tablas propias, doce FK, ocho índices explícitos, fila única de estado y tres franjas. Sin catálogo inicial. integrity_check correcto, foreign_key_check vacío, WAL, FULL y FK activas. |
+| MIG-06 | Resuelta | Tres aplicaciones sobre el mismo archivo conservan una única entrada de historial y un borrador sintético con su versión y disponibilidad inicial. |
+| MIG-07 | Resuelta | El arranque sigue sin migrar automáticamente. Salud independiente de la base. |
+| MIG-08 | Resuelta | El snapshot coincide con el modelo según xUnit y migrations has-pending-model-changes. Repetir las pruebas tras cambios futuros y revisar las reconstrucciones de SQLite. |
 
 Resultado local del 14 de diciembre de 2026. Compilación Release con advertencias como errores, 81/81 pruebas xUnit (72 previas y 9 de migración), formato de ambos proyectos y GET /api/health en 5087 correctos. Persiste el aviso de directorio temporal de VSTest. No se ejecutaron la CI remota ni las pruebas del frontend.
 
-T06 continúa abierta. Quedan E y F, la retención histórica de S8 y los índices de Identity de T07. El alcance de D termina con el ensayo en archivos temporales.
+### T06-E · Concurrencia, transacciones, fotos y disponibilidad
+
+Objetivo y dependencias. Verificar PER-05 y ARQ-03 sobre la migración de D, preparar el almacenamiento privado y comprobar ARQ-07 sin afectar a la demo ni a la base del operador.
+
+| Criterio | Evidencia local |
+|---|---|
+| Secuencia y reversión | [Cinco pruebas](../Backend.Tests/Data/PublicSequenceTests.cs). Cuatro conexiones sobre el mismo archivo confirmaron 1, 2, 3 y 4. Un fallo posterior al incremento revirtió fila y contador. Se comprobaron el límite de Int64, la transacción obligatoria, el rechazo de ediciones pendientes y la recarga del token. |
+| Lectura consistente | Una transacción diferida conservó la secuencia anterior y el conjunto vacío mientras otra conexión confirmaba una fila. Al cerrarla se observaron juntos la fila y el nuevo contador. |
+| Vida y disponibilidad | [Tres pruebas](../Backend.Tests/Data/StorageReadinessTests.cs). Kestrel mantuvo /api/health en 200. /api/ready pasó de 503 a 200 tras migrar sin reiniciar y a 503 al faltar una tabla. También se verificaron corrupción, ruta relativa, acceso remoto y recuperación del volumen sin archivos residuales. |
+| Alcance | [Configuración de fotos](ARQUITECTURA.md#disponibilidad-y-almacenamiento-de-fotos-en-t06-e) opcional hasta habilitar el volumen. Sin carga de imágenes ni operaciones comerciales. |
+
+Incidencias. La apertura de existencia de EF intentaba activar WAL sobre un archivo vacío en solo lectura y SQLite devolvía el código 8. El interceptor ahora distingue esa apertura de una conexión de trabajo. Se corrigió el arranque de Kestrel de prueba y se compartió el registro de rutas con Program tras una advertencia AD0001 del analizador. Ningún analizador se desactivó.
+
+Validación local. Release con -warnaserror, cero advertencias y errores. xUnit 89/89, incluidas las 81 anteriores, sin omisiones. Formato de ambos proyectos y Test-ApiHealth en 5087 correctos. Persiste el aviso informativo de VSTest sobre el directorio temporal. Sin CI remota ni pruebas web. Solo se migraron archivos temporales.
+
+### T06-F · Cierre de persistencia · 15 de diciembre de 2026
+
+Objetivo y aceptación. Conservar las 89 pruebas de A–E, ejecutar las comprobaciones relacionales y de reconstrucción con SQLite migrado y verificar la configuración tras abrir un archivo vacío. Las tablas PER y MIG recogen los resultados. «Resuelta» se limita al criterio técnico actual. «Parcial» identifica evidencia local con validación posterior pendiente.
+
+- [Esquema](../Backend.Tests/Data/RelationalSchemaTests.cs), reconstrucción y conflicto de escritura ahora usan Migrate en archivos temporales. Las pruebas de D siguen fijando la migración inicial para comprobar su reversión. El resto usa la última versión disponible.
+- Tras migrar un archivo vacío, las aperturas síncrona y asíncrona conservan WAL, FK activas, FULL, caché privada, pooling desactivado y timeout de cinco segundos en conexión, comando y EF.
+- [Prueba HTTP](../Backend.Tests/Data/StorageReadinessTests.cs) del [contrato ARQ-07](API-CONTRACTS.md#arq-07--vida-y-disponibilidad). La ruta local GET /api/ready responde 200 con el esquema válido. GET /api/health/ready devuelve 404.
+- Incidencias del ensayo. Se completó la descripción de la ficha sintética que el dominio rechazó al reconstruirla. El plan de búsqueda combinada eligió la clave primaria de ProductSlots. Se verificaron por separado ambas consultas sin forzar un índice. La herramienta local requirió restauración con acceso a NuGet.Config fuera del entorno aislado.
+
+Validación local. 93/93 pruebas xUnit, cuatro nuevas y ninguna omitida. Release con advertencias como errores, formato de ambos proyectos y Test-ApiHealth en 5087 correctos. El CLI 10.0.16 confirmó que el modelo coincide con el snapshot. Persiste el aviso de VSTest sobre el directorio temporal. Sin CI remota ni pruebas web.
+
+**Pendientes fuera de T06.** Revisar índices de las relaciones futuras en T07, retención y consultas comerciales en S8, archivos fotográficos en S10 y volumen, permisos y restauración operativa en S11. No se modificó la base persistente.

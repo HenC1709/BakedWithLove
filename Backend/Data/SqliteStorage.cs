@@ -10,16 +10,21 @@ public static class SqliteStorage
 {
     private const int TimeoutSeconds = 5;
 
-    public static void Configure(DbContextOptionsBuilder options, string? path)
+    internal static string ResolvePath(string? path)
     {
         path ??= Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "BakedWithLove", "bakedwithlove.db");
         if (!Path.IsPathFullyQualified(path))
             throw new ArgumentException("Storage:DatabasePath debe ser una ruta absoluta.", nameof(path));
 
+        return path;
+    }
+
+    public static void Configure(DbContextOptionsBuilder options, string? path)
+    {
         var settings = new SqliteConnectionStringBuilder
         {
-            DataSource = path,
+            DataSource = ResolvePath(path),
             ForeignKeys = true,
             DefaultTimeout = TimeoutSeconds,
             Cache = SqliteCacheMode.Private,
@@ -44,6 +49,10 @@ public static class SqliteStorage
 
         private static void Apply(DbConnection connection)
         {
+            // EF comprueba la existencia del archivo en modo de solo lectura antes de migrarlo.
+            if (new SqliteConnectionStringBuilder(connection.ConnectionString).Mode == SqliteOpenMode.ReadOnly)
+                return;
+
             using var command = connection.CreateCommand();
             // WAL persiste en el archivo. FULL y las claves foráneas se comprueban en cada conexión.
             command.CommandText = "PRAGMA journal_mode;";

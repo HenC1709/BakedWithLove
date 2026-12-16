@@ -143,21 +143,27 @@ Se desactivó la convención de índices automáticos de FK en este contexto. Re
 | ProductSlots (Slot, RevisionId) | Selección por franja y revisión sin recorrer todas las asignaciones. |
 | Photos.StorageKey único | Evitar dos registros para el mismo objeto almacenado. |
 
+T06-F comprobó los planes con EXPLAIN QUERY PLAN sobre el esquema migrado sin estadísticas comerciales. La búsqueda por franja utilizó el índice de ProductSlots. Con franja y revisión, SQLite eligió la clave primaria por RevisionId y filtró la franja. Repetir la medición en S8 con las consultas de EF y datos representativos antes de cambiar índices.
+
 ### Protección del esquema
 
 El [DDL complementario](../Backend/Data/Configurations/SchemaGuards.cs) incluye 20 disparadores BEFORE. Protegen la fila de estado contra reemplazo, borrado, retroceso de secuencia y referencias de tipo equivocado. Bloquean cambios, sustituciones y borrados de revisiones selladas, escrituras sobre sus cuatro tablas hijas y cambios de fotos publicadas. Los controles se aplican también al SQL directo. Una actualización de disponibilidad sigue siendo independiente.
 
-La [migración inicial](../Backend/Data/Migrations/20261215013445_InitialCatalogPersistence.cs) conserva una copia fija de las 20 protecciones. Up las instala tras las semillas técnicas y Down las elimina antes de las tablas. Toda migración que reconstruya una tabla deberá reinstalar sus disparadores. No editar migraciones históricas para cambiar las reglas vigentes. GenerateCreateScript por sí solo no los incluye. T06-B ejecuta ambos bloques solo en pruebas. La protección actual bloquea también la purga de publicaciones antiguas. Antes de aplicar ARQ-06 en S8 habrá que diseñar la purga controlada y la conservación de referencias históricas sin desproteger revisiones activas. Una cadena de referencias a bases anteriores puede impedir liberar revisiones.
+La [migración inicial](../Backend/Data/Migrations/20261215013445_InitialCatalogPersistence.cs) conserva una copia fija de las 20 protecciones. Up las instala tras las semillas técnicas y Down las elimina antes de las tablas. Desde T06-F las pruebas de esquema aplican las migraciones. La coincidencia del snapshot no demuestra que el SQL manual siga instalado. Si una migración reconstruye tablas, reinstalar sus disparadores y comprobar restricciones, índices y datos al actualizar una copia y al crear una base nueva. Mantener intactas las migraciones históricas y revisar la versión esperada por [la sonda](../Backend/Data/StorageReadiness.cs).
 
-### PER-05 · Incremento atómico previsto
+La protección actual bloquea también la purga de publicaciones antiguas. Una cadena de revisiones base y restauraciones puede impedir liberar el historial. Los plazos de ARQ-06 siguen siendo propuestas. En S8 habrá que conservar las referencias necesarias y diseñar una purga controlada que mantenga protegidas las revisiones activas.
 
-T06-E probará dos conexiones sobre un archivo. La escritura de S8 validará base, permisos, versiones e idempotencia dentro de una transacción corta. Ejecutará una vez por publicación o lote confirmado la operación SQL siguiente en la misma conexión y transacción que los cambios de negocio.
+### PER-05 · Incremento atómico
+
+T06-E incorpora [IncrementPublicSequence](../Backend/Data/PublicSequence.cs). En S8 el llamador abrirá una transacción de escritura corta antes de leer las versiones, validará permisos, base e idempotencia y guardará los cambios con SaveChanges. Después ejecutará una sola vez por publicación o lote la siguiente operación en la misma conexión y transacción.
 
 ```sql
 UPDATE SiteState
 SET Sequence = Sequence + 1
-WHERE Id = 1
+WHERE Id = 1 AND Sequence < 9223372036854775807
 RETURNING Sequence;
 ```
 
-Exigir una fila y consumir el resultado antes de confirmar. Si falta, falla la comprobación de versión o falla el registro de operación, revertir todo. Evitar el patrón de leer el contador en C# y guardar una copia antigua. Si se usa SQL directo, no volver a guardar una instancia rastreada con el contador desactualizado. Recargarla o actualizar punteros y secuencia juntos. Un reintento ya confirmado devuelve el resultado registrado. Una edición privada no incrementa la secuencia. La prueba de token obsoleto en T06-A/B no acredita todavía la ejecución concurrente de este protocolo.
+La clave única limita el resultado a una fila. El método exige transacción, rechaza cambios pendientes de SiteState y falla si falta la fila o se agota Int64. Consume el valor y recarga el estado rastreado, incluido el token original. El llamador registrará el resultado idempotente antes de confirmar. Ante cualquier fallo debe revertir y descartar el contexto. Las ediciones privadas y las repeticiones ya confirmadas omiten el incremento.
+
+Para lecturas públicas con varias consultas, abrir una transacción diferida de SQLite, asociarla a EF con UseTransaction y leer primero la secuencia. Leer el resto en la misma instantánea y cerrar la transacción antes de enviar la respuesta. [Pruebas de T06-E](../Backend.Tests/Data/PublicSequenceTests.cs) con WAL y conexiones independientes.

@@ -1,12 +1,12 @@
 # Contratos de la Minimal API · S7-T02
 
-Solo está implementado `GET /api/health` en [Program.cs](../Backend/Program.cs). Devuelve HTTP 200 con `{"status":"ok"}` cuando responde el proceso. No prueba la base de datos. Las demás operaciones y sus [DTO y reglas de intercambio](API-DTO.md) definen el contrato de desarrollo. Falta validar la implementación mediante pruebas de integración. El prefijo /api conserva el proxy actual de Vite.
+Desde T06-E, [Program.cs](../Backend/Program.cs) registra las [dos comprobaciones operativas](../Backend/Data/StorageReadiness.cs). Las demás operaciones y sus [DTO y reglas de intercambio](API-DTO.md) definen el contrato de desarrollo.
 
 S7 cubre disponibilidad interna y sesión. S8 implementará carta, horarios, revisiones y existencias. S9 conectará React. S10 incorporará fotos, galería y contenido institucional según presupuesto. Las rutas de administración de esta página llevan el prefijo /api/admin.
 
 ## ARQ-07 · Vida y disponibilidad
 
-**Implementación en S7 y verificación operativa en S11.** Conservar GET /api/health como prueba de vida simple con el contrato actual de CI. Planificar GET /api/ready como comprobación interna independiente, sin crearla en S6. Debe verificar en un plazo acotado la apertura y lectura del esquema esperado de SQLite y el acceso al almacenamiento indispensable. Incorporar el volumen de fotos al habilitarlo. No consultar terceros opcionales ni publicar rutas, excepciones o secretos. Una carta vacía no indica por sí sola una dependencia averiada.
+**Implementación en S7 y verificación operativa en S11.** `GET /api/health` devuelve 200 y `{"status":"ok"}` sin abrir SQLite. `GET /api/ready` acepta conexiones locales y responde 404 al resto. Devuelve 200 con `{"status":"ready"}` si puede leer el esquema y usar el volumen de fotos cuando está configurado. Ante fallo o al agotar dos segundos de espera responde 503 con `{"status":"unavailable"}`. Respuestas de disponibilidad sin caché. Una carta vacía es válida. Excluir esta ruta del proxy público, pues un proxy local se conecta desde loopback.
 
 **Aceptación.** Con dependencias sanas ambas responden 200. Sin acceso a la base o al volumen obligatorio, la vida conserva 200 y la disponibilidad devuelve 503 con respuesta genérica. Recuperar la dependencia restablece 200 sin reiniciar. Al detener el proceso ninguna responde. El despliegue debe apartar una instancia no preparada sin entrar en un bucle de reinicios.
 

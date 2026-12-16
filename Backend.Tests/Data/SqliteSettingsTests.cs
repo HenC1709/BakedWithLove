@@ -18,12 +18,37 @@ public class SqliteSettingsTests : IDisposable
         using var first = new BakedWithLoveDbContext(options.Options);
         await using var second = new BakedWithLoveDbContext(options.Options);
         Assert.False(File.Exists(path));
+        await CheckConnections(first, second);
+    }
+
+    [Fact]
+    public async Task EmptyFileMigrationPreservesPolicyOnNewConnections()
+    {
+        var path = Path.Combine(directory.FullName, "empty.db");
+        File.WriteAllBytes(path, []);
+        var options = new DbContextOptionsBuilder<BakedWithLoveDbContext>();
+        SqliteStorage.Configure(options, path);
+        using (var migration = new BakedWithLoveDbContext(options.Options))
+            migration.Database.Migrate();
+
+        using var first = new BakedWithLoveDbContext(options.Options);
+        await using var second = new BakedWithLoveDbContext(options.Options);
+        await CheckConnections(first, second);
+        Assert.Empty(first.Database.GetPendingMigrations());
+        Assert.Single(second.Set<SiteState>());
+    }
+
+    private static async Task CheckConnections(BakedWithLoveDbContext first, BakedWithLoveDbContext second)
+    {
         first.Database.OpenConnection();
         await second.Database.OpenConnectionAsync();
 
         foreach (var db in new[] { first, second })
         {
             var connection = Assert.IsType<SqliteConnection>(db.Database.GetDbConnection());
+            var settings = new SqliteConnectionStringBuilder(connection.ConnectionString);
+            Assert.False(settings.Pooling);
+            Assert.Equal(SqliteCacheMode.Private, settings.Cache);
             using var cmd = connection.CreateCommand();
             Assert.Equal(5, connection.DefaultTimeout);
             Assert.Equal(5, db.Database.GetCommandTimeout());
@@ -44,16 +69,9 @@ public class SqliteSettingsTests : IDisposable
         SqliteStorage.Configure(options, Path.Combine(directory.FullName, "conflicts.db"));
         using var first = new BakedWithLoveDbContext(options.Options);
         using var second = new BakedWithLoveDbContext(options.Options);
+        first.Database.Migrate();
         first.Database.OpenConnection();
         second.Database.OpenConnection();
-        using var command = first.Database.GetDbConnection().CreateCommand();
-        command.CommandText = first.Database.GenerateCreateScript();
-        command.ExecuteNonQuery();
-        foreach (var statement in BakedWithLove.Api.Data.Configurations.SchemaGuards.Statements())
-        {
-            command.CommandText = statement;
-            command.ExecuteNonQuery();
-        }
         var original = first.Set<SiteState>().Single();
         var stale = second.Set<SiteState>().Single();
         original.Sequence++;

@@ -1,11 +1,11 @@
 using BakedWithLove.Api.Data;
-using BakedWithLove.Api.Data.Configurations;
 using BakedWithLove.Api.Data.Entities;
 using BakedWithLove.Api.Features.Availability;
 using BakedWithLove.Api.Features.Catalog;
 using BakedWithLove.Api.Features.Scheduling;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Xunit.Abstractions;
 
 namespace BakedWithLove.Api.Tests.Data;
 
@@ -13,18 +13,18 @@ public sealed class RelationalSchemaTests : IDisposable
 {
     private readonly DirectoryInfo directory = Directory.CreateTempSubdirectory("bwl-schema-");
     private readonly BakedWithLoveDbContext db;
+    private readonly ITestOutputHelper output;
     private readonly Guid revision = Guid.NewGuid();
     private readonly Guid product = Guid.NewGuid();
 
-    public RelationalSchemaTests()
+    public RelationalSchemaTests(ITestOutputHelper output)
     {
+        this.output = output;
         var options = new DbContextOptionsBuilder<BakedWithLoveDbContext>();
         SqliteStorage.Configure(options, Path.Combine(directory.FullName, "schema.db"));
         db = new BakedWithLoveDbContext(options.Options);
+        db.Database.Migrate();
         db.Database.OpenConnection();
-        // El SQL solo vive en este archivo temporal. No se crea historial de migraciones.
-        Execute(db.Database.GenerateCreateScript());
-        foreach (var statement in SchemaGuards.Statements()) Execute(statement);
     }
 
     private void Execute(string sql)
@@ -74,7 +74,10 @@ public sealed class RelationalSchemaTests : IDisposable
     public void SchemaHasOnlyThePlannedIndexesAndRelations()
     {
         using var command = db.Database.GetDbConnection().CreateCommand();
-        command.CommandText = "SELECT count(*) FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%'";
+        command.CommandText = """
+            SELECT count(*) FROM sqlite_schema WHERE type='table' AND name NOT GLOB 'sqlite_*'
+            AND name NOT IN ('__EFMigrationsHistory', '__EFMigrationsLock')
+            """;
         Assert.Equal(10L, command.ExecuteScalar());
         command.CommandText = "SELECT count(*) FROM sqlite_schema WHERE type='index' AND sql IS NOT NULL";
         Assert.Equal(8L, command.ExecuteScalar());
@@ -83,6 +86,61 @@ public sealed class RelationalSchemaTests : IDisposable
         command.CommandText = "PRAGMA foreign_key_check";
         Assert.Null(command.ExecuteScalar());
         Assert.Equal(12, db.Model.GetEntityTypes().SelectMany(e => e.GetForeignKeys()).Count());
+    }
+
+    [Fact]
+    public void MigratedDeleteRulesMatchEveryModelRelationship()
+    {
+        var expected = db.Model.GetRelationalModel().Tables.SelectMany(table =>
+            table.ForeignKeyConstraints.SelectMany(fk => fk.Columns.Select((column, position) =>
+                $"{table.Name}.{column.Name}->{fk.PrincipalTable.Name}.{fk.PrincipalColumns[position].Name}:{fk.OnDeleteAction}")));
+        using var command = db.Database.GetDbConnection().CreateCommand();
+        command.CommandText = """
+            SELECT s.name, f."from", f."table", f."to", f.on_delete
+            FROM sqlite_schema s JOIN pragma_foreign_key_list(s.name) f WHERE s.type = 'table'
+            """;
+        using var reader = command.ExecuteReader();
+        var actual = new List<string>();
+        while (reader.Read())
+        {
+            var rule = reader.GetString(4).Replace(" ", "");
+            actual.Add($"{reader[0]}.{reader[1]}->{reader[2]}.{reader[3]}:{rule}");
+        }
+        var comparer = StringComparer.OrdinalIgnoreCase;
+        Assert.Equal(expected.Order(comparer), actual.Order(comparer), comparer);
+    }
+
+    [Fact]
+    public void CatalogQueriesUseThePlannedIndexes()
+    {
+        var queries = new Dictionary<string, string>
+        {
+            ["IX_Revisions_DraftKey"] = "SELECT Id FROM Revisions WHERE DraftKey = 1",
+            ["IX_Revisions_PublishedAtUtc"] = "SELECT Id FROM Revisions WHERE PublishedAtUtc < $key",
+            ["IX_Revisions_BaseRevisionId"] = "SELECT Id FROM Revisions WHERE BaseRevisionId = $key",
+            ["IX_Revisions_RestoredFromId"] = "SELECT Id FROM Revisions WHERE RestoredFromId = $key",
+            ["IX_ProductEntries_ProductId"] = "SELECT RevisionId FROM ProductEntries WHERE ProductId = $key",
+            ["IX_ProductEntries_PhotoId"] = "SELECT RevisionId FROM ProductEntries WHERE PhotoId = $key",
+            ["IX_ProductSlots_Slot_RevisionId"] = "SELECT RevisionId FROM ProductSlots WHERE Slot = 'Morning'",
+            ["IX_Photos_StorageKey"] = "SELECT Id FROM Photos WHERE StorageKey = $key"
+        };
+        string Plan(string query)
+        {
+            using var command = ((SqliteConnection)db.Database.GetDbConnection()).CreateCommand();
+            command.CommandText = "EXPLAIN QUERY PLAN " + query;
+            if (query.Contains("$key")) command.Parameters.AddWithValue("$key", revision);
+            using var reader = command.ExecuteReader();
+            Assert.True(reader.Read());
+            output.WriteLine(reader.GetString(3));
+            return reader.GetString(3);
+        }
+
+        foreach (var (index, query) in queries)
+            Assert.Contains(index, Plan(query));
+
+        var slots = Plan("SELECT ProductId FROM ProductSlots WHERE Slot = 'Morning' AND RevisionId = $key");
+        Assert.StartsWith("SEARCH ProductSlots", slots);
+        Assert.Contains("RevisionId=?", slots);
     }
 
     [Fact]

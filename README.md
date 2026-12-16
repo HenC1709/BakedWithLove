@@ -34,6 +34,8 @@ dotnet run --project .\Backend --no-launch-profile --urls http://127.0.0.1:5080
 
 Comprueba la [API directa](http://127.0.0.1:5080/api/health) y el [proxy de Vite](http://127.0.0.1:5173/api/health). Ambos deben responder con HTTP 200 y `{"status":"ok"}`.
 
+La [disponibilidad interna](http://127.0.0.1:5080/api/ready) devuelve 503 hasta [preparar la base](docs/ARQUITECTURA.md#preparar-la-base-de-desarrollo). Con el esquema migrado y el almacenamiento configurado accesible devuelve 200. La demo local sigue funcionando sin base.
+
 Detén cada servidor con Ctrl+C antes de ejecutar las comprobaciones.
 
 ## Pruebas locales
