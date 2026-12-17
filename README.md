@@ -14,7 +14,11 @@ El [aviso de consentimiento](docs/PRIVACIDAD-TECNICA.md) permanece oculto porque
 
 Usa PowerShell 7, Node.js 26 con npm y el SDK de .NET 10. El entorno validado tiene PowerShell 7.6.9, Node 26.13.1, npm 11.20.0 y SDK 10.0.404. La primera instalación necesita acceso a internet.
 
-Abre dos terminales en la raíz del repositorio.
+Con las dependencias preparadas, ejecuta `./dev.ps1` en PowerShell 7 desde la raíz o invoca el script por su ruta desde otra carpeta. Inicia [Vite](http://127.0.0.1:5173/) y la [API](http://127.0.0.1:5080/api/health) con recarga automática. Ctrl+C detiene ambos. Si un puerto está ocupado, el script se detiene sin cerrar el proceso que lo usa.
+
+Para la primera instalación ejecuta `dotnet restore Backend` y `npm.cmd --prefix Frontend ci` desde la raíz. El script conserva el arranque HTTP local, sin perfil de lanzamiento. No aprovisiona Data Protection ni prepara la base. Consulta la [configuración de claves](docs/ARQUITECTURA.md#arq-04--claves-de-aspnet-core-data-protection) si necesitas protección privada.
+
+Si prefieres iniciar cada servidor por separado, abre dos terminales en la raíz del repositorio.
 
 ### 1. Frontend
 
