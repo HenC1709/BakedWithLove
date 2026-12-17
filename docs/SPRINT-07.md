@@ -373,3 +373,35 @@ El 17 de diciembre de 2026 se completó la validación local de [ARQ-04](ARQUITE
 | Total sin duplicar la repetición | 357/357 |
 
 Las pruebas utilizaron copias temporales y dependencias existentes. T07-D y T07-E deberán probar la continuidad de cookies y sesiones reales, los permisos actuales y la invalidación exigida por ARQ-02. No se iniciaron esas tareas. Linux, custodia, recuperación operativa, tiempos reales y despliegue siguen pendientes. SEG-16 permanece limitado a 16 fallos controlados. SEG-17, SEG-18, la redacción documental original de SEG-05 y SEG-08 y la CI remota continúan pendientes.
+
+## T07-D1 · Infraestructura de autenticación y antifalsificación
+
+Se registraron SignInManager, el esquema de cookies de Identity y la validación explícita de IAntiforgery. El [contrato privado](API-CONTRACTS.md#sesión-privada-y-permisos) distingue una sesión inválida de la indisponibilidad criptográfica mediante `503 authentication_unavailable`. Los errores usan ProblemDetails y las respuestas privadas llevan no-store. La aplicación conserva las dos rutas de salud. Las rutas auxiliares y la identidad sintética existen solo en el [servidor de pruebas](../Backend.Tests/Authentication/EditorialPipeline.cs).
+
+| Riesgo | Prioridad | Evidencia local y alcance pendiente |
+|---|---|---|
+| SEG-27 | Alta | Debilitar cookies para desarrollo HTTP. Las pruebas en Development verificaron el rechazo de HTTP antes de leer la cookie y la ausencia de Set-Cookie. Con el esquema HTTPS simulado se comprobaron los prefijos, Secure, HttpOnly, SameSite=Strict, Path=/ y la ausencia de Domain, Expires y Max-Age. D2 amplía la evidencia con [HTTPS real en Windows](ARQUITECTURA.md#t07-d2--https-local-y-flujo-de-autenticación) y Firefox. |
+| SEG-28 | Alta | Autenticar antes de comprobar el anillo. Un contador en el lector de cookies demostró que una identidad previamente válida no llega al lector tras perder el registro. Con el anillo bloqueado tanto la lectura privada como la escritura sin CSRF devolvieron 503. La vida pública mantuvo el 200. Repetir sobre las rutas definitivas en D2. |
+
+Los [casos de infraestructura](../Backend.Tests/Authentication/EditorialPipelineTests.cs) verificaron la duración predeterminada de ocho horas y una configuración de dos horas con reloj controlado. Se rechazó el ticket en el instante de vencimiento y se comprobó que la actividad no lo renueva. Se probaron cabeceras ausentes, alteradas, duplicadas, tokens de formulario, ausencia de cookie, cambio de identidad y un token nuevo válido. Los errores 400, 401, 403 y 503 no incluyeron Location ni respuestas HTML.
+
+Validación local en Windows con copia temporal. Release sin advertencias ni errores, formato de ambos proyectos correcto, xUnit 214/214 sin omisiones (196 anteriores y 18 de D1) y Test-ApiHealth en 5087 correcto. Las pruebas simularon el esquema HTTPS dentro del servidor de prueba. No se generaron certificados TLS ni se cambió la confianza del equipo. Sin regresión del frontend ni CI remota.
+
+D2 permanece sin iniciar. Siguen pendientes la integración de los cuatro contratos, la renovación de tokens en el flujo real y la continuidad de sesiones. SEG-03, SEG-04, SEG-12 y SEG-13 conservan las verificaciones de integración y decisiones pendientes. El cierre global no está aprobado. SEG-25 y SEG-26 mantienen sus límites de S11.
+
+## T07-D2 · Integración HTTP y validación TLS local
+
+Los [cuatro endpoints](../Backend/Features/Authentication/AuthenticationEndpoints.cs) emiten y leen tickets de Identity, validan credenciales y eliminan las cookies al cerrar sesión. Las pruebas usaron cuentas sintéticas en SQLite temporal. El servidor exige una nueva obtención del token antifalsificación tras cada cambio de identidad. Se conserva la protección privada de D1, con ProblemDetails, no-store y ausencia de redirecciones.
+
+| Riesgo | Evidencia del 17 de diciembre de 2026 |
+|---|---|
+| SEG-29 · Alta | La simulación de HTTPS puede ocultar errores del navegador. Firefox 146 en Windows rechazó la autoridad temporal en el perfil de control. Un segundo perfil aislado confió exclusivamente para esta prueba en esa autoridad adicional. Ambos mantuvieron acceptInsecureCerts=false. El flujo real en https://127.0.0.1:5443/ pasó con TLS validado también entre Vite y Kestrel. No se alteró la confianza de Windows. |
+| SEG-04 | Firefox rechazó login sin token y logout sin token o con el anterior al login. Tras logout rechazó el token de la identidad previa. Un token nuevo permitió cerrar sesión. Ambas cookies conservaron Secure, HttpOnly, SameSite=Strict, Path=/ y duración de sesión. Se comprobó que no eran legibles desde document.cookie. |
+| SEG-12 · Pendiente de T07-E | Tras login se conservó una copia aislada de la cookie. Otro proceso de Kestrel con el mismo anillo aceptó la sesión. Logout devolvió 204 y el navegador original recibió 401 al consultar session. La copia siguió obteniendo 200 hasta el vencimiento. La prueba registra esta limitación y deberá cambiar al incorporar la revocación. |
+| SEG-03 y SEG-13 | Las capacidades proceden del ticket. Siguen pendientes la comprobación por petición y la decisión comercial sobre el alcance del cierre. No se revocaron sesiones global ni individualmente. |
+
+Los [casos xUnit sobre TLS](../Backend.Tests/Authentication/AuthenticationEndpointTests.cs) verificaron además el rechazo de credenciales incorrectas, cuentas ausentes, inactivas y bloqueadas, cookies manipuladas, vencidas o protegidas con claves revocadas. Las cuatro rutas devolvieron 503 al perder el registro criptográfico. Health y ready mantuvieron 200 con la base temporal válida. El proxy HTTPS expuso health y excluyó ready. El ensayo adicional con Firefox y el reinicio entre procesos se ejecutaron fuera del recuento automatizado.
+
+Regresión local en copias temporales. Release con advertencias como errores, formato de ambos proyectos, Test-ApiHealth, ESLint, TypeScript y build de Vite correctos. xUnit 220/220 (214 anteriores y seis de D2), Vitest 41/41 y Playwright Chromium 120/120 en cuatro anchos. Total 381/381. Se retiraron los perfiles temporales, la autoridad, las claves TLS y los datos sintéticos del ensayo del navegador.
+
+Sin cuentas reales ni habilitación operativa. T07-E no se inició. Rate limiting y uniformidad temporal siguen pendientes de T07-F. Continúan los límites de SEG-16, los pendientes SEG-17 y SEG-18, la validación de SEG-25 y SEG-26 en S11, Linux y la CI remota.

@@ -18,6 +18,12 @@ Con las dependencias preparadas, ejecuta `./dev.ps1` en PowerShell 7 desde la ra
 
 Para la primera instalación ejecuta `dotnet restore Backend` y `npm.cmd --prefix Frontend ci` desde la raíz. El script conserva el arranque HTTP local, sin perfil de lanzamiento. No aprovisiona Data Protection ni prepara la base. Consulta la [configuración de claves](docs/ARQUITECTURA.md#arq-04--claves-de-aspnet-core-data-protection) si necesitas protección privada.
 
+### HTTPS local opcional
+
+Para probar autenticación, usa `.\dev.ps1 -TlsDirectory 'C:\ruta\externa\tls'` con un directorio privado existente fuera del repositorio. Debe contener `localhost.crt` válido para la IP 127.0.0.1, `localhost.key` y la autoridad pública `ca.crt`, en formato PEM. El navegador debe confiar en esa autoridad. El script no genera ni instala certificados. Usa un perfil de pruebas aislado y conserva la validación TLS.
+
+Abre únicamente [Vite por HTTPS](https://127.0.0.1:5443/). Las solicitudes relativas a `/api/auth` pasan por Vite hacia Kestrel en 5444. Se necesitan un anillo independiente ya inicializado, su referencia de confianza y una base de pruebas migrada con un usuario sintético. Consulta el [flujo de prueba](docs/ARQUITECTURA.md#t07-d2--https-local-y-flujo-de-autenticación). El acceso administrativo todavía está en desarrollo.
+
 Si prefieres iniciar cada servidor por separado, abre dos terminales en la raíz del repositorio.
 
 ### 1. Frontend

@@ -70,14 +70,20 @@ Usar JSON camelCase, fechas comerciales YYYY-MM-DD, horas HH:mm y sellos UTC. we
 
 ## Sesión privada y permisos
 
-Propuesta para el panel bajo el mismo origen HTTPS. Usar Identity con sesión por cookie HttpOnly, Secure y SameSite adecuada al despliegue. No guardar credenciales ni tokens de sesión en localStorage. La sesión administrativa es independiente de las preferencias opcionales del visitante. Actualizar el inventario de privacidad antes de activar el editor.
+T07-D1 configura la infraestructura y T07-D2 implementa las cuatro rutas de sesión. Para una ruta privada registrada bajo `/api/auth` o `/api/admin`, comprobar primero la disponibilidad criptográfica. Si el estado es Unknown, Unavailable o Blocked, devolver 503 `authentication_unavailable` antes de leer la cookie o validar CSRF. El mismo código aplica si la duración configurada es inválida o falla la protección criptográfica durante la operación. Con el servicio disponible, rechazar HTTP sin TLS con 400 `invalid_request`. Mantener `Cache-Control: no-store` en respuestas privadas de éxito y error. Los errores llevan ProblemDetails, sin redirecciones ni cabecera Location. Las sondas públicas mantienen su contrato.
+
+La cookie de sesión `__Host-BWL.Auth` y la cookie antifalsificación `__Host-BWL.Antiforgery` usan HttpOnly, Secure, SameSite=Strict, Path=/ y omiten Domain. El ticket vence a las ocho horas por defecto, sin renovación por actividad. El servidor omite Expires y Max-Age al emitir las cookies. Exigir una única cabecera `X-CSRF-TOKEN` válida junto a la cookie antifalsificación en cada escritura, incluidas las de acceso anónimo. Rechazar el token ausente, duplicado, alterado o incompatible con la identidad con 400 `invalid_csrf`. Un campo de formulario no sustituye la cabecera.
+
+El navegador accederá al panel y la API bajo el mismo origen HTTPS. No guardar credenciales ni tokens de sesión en localStorage. La sesión administrativa es independiente de las preferencias opcionales del visitante. Actualizar el inventario de privacidad antes de activar el editor.
 
 | Método y ruta | Resultado previsto |
 |---|---|
 | GET /api/auth/antiforgery | Obtener el token para la cabecera X-CSRF-TOKEN desde el editor. Renovar tras autenticar. |
-| POST /api/auth/login | Inicio de sesión de Daniel, error genérico y límite de intentos. Sin registro público. |
-| GET /api/auth/session | Identidad y capacidades autorizadas o 401. |
-| POST /api/auth/logout | Invalidar sesión y responder 204. |
+| POST /api/auth/login | Validar userName y password con Identity. Devolver 200 con userId y permissions o 401 genérico ante credenciales rechazadas. Sin registro público. Límite de intentos pendiente de T07-F. |
+| GET /api/auth/session | Identidad y capacidades del ticket o 401. Validación de permisos vigentes pendiente de T07-E. |
+| POST /api/auth/logout | Con identidad y CSRF válidos, eliminar ambas cookies y responder 204. La invalidación de copias del ticket sigue pendiente de T07-E. |
+
+Después de login y logout, descartar el token anterior y solicitar otro mediante GET /api/auth/antiforgery. El cliente debe esperar a que el navegador procese los cambios de cookies. El cierre en D2 solo afecta al navegador que recibió la respuesta. No se ha aprobado la revocación global.
 
 Validar antifalsificación en operaciones de escritura, incluido inicio y cierre de sesión. Comprobar en el servidor permisos de edición, publicación y disponibilidad. Inicialmente solo Daniel los tiene. Aprovisionar la cuenta fuera del repositorio. Respuestas privadas y vista previa con Cache-Control: no-store. Referencias de [Identity](https://learn.microsoft.com/en-us/aspnet/core/security/authentication/identity?view=aspnetcore-10.0) y [protección antifalsificación](https://learn.microsoft.com/en-us/aspnet/core/security/anti-request-forgery?view=aspnetcore-10.0).
 
@@ -144,7 +150,7 @@ Tras mostrar nombres y cantidad, Daniel confirma una vez. Estos identificadores 
 
 ### Errores
 
-Usar ProblemDetails con código estable. 400 para formato inválido, 401 sin sesión, 403 sin permiso, 404 recurso ausente o no público, 409 conflicto de versiones, 413 archivo demasiado grande, 422 reglas comerciales incumplidas y 503 cuando no se pueda obtener una publicación válida. Un filtro válido sin resultados no constituye un fallo de disponibilidad. No devolver excepciones internas ni secretos.
+Usar ProblemDetails con código estable. 400 para formato inválido o antifalsificación fallida, 401 sin sesión, 403 sin permiso, 404 recurso ausente o no público, 409 conflicto de versiones, 413 archivo demasiado grande, 422 reglas comerciales incumplidas y 503 cuando no se pueda obtener una publicación válida o procesar la autenticación privada de forma segura. Un filtro válido sin resultados no constituye un fallo de disponibilidad. No devolver excepciones internas ni secretos.
 
 ```json
 {

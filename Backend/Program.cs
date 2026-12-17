@@ -16,7 +16,10 @@ if (protection is null)
 builder.Services.AddDbContext<BakedWithLoveDbContext>(options =>
     SqliteStorage.Configure(options, builder.Configuration["Storage:DatabasePath"]));
 builder.Services.AddEditorialIdentity();
+builder.Services.AddEditorialAuthentication(builder.Configuration);
 var app = builder.Build();
 
+app.UseEditorialAuthentication();
 app.MapHealthEndpoints();
+app.MapEditorialAuthentication();
 app.Run();

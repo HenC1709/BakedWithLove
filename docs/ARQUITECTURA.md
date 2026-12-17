@@ -36,7 +36,22 @@ En S7 T03–T05, [Features](../Backend/Features/) contiene el dominio en memoria
 
 [EditorialIdentity](../Backend/Features/Authentication/EditorialIdentity.cs) registra AddIdentityCore y el almacén EF en el contexto existente. El único paquete directo nuevo es Microsoft.AspNetCore.Identity.EntityFrameworkCore 10.0.16, de la misma versión que el proveedor. Se adoptó el [modelo de usuarios sin roles](https://learn.microsoft.com/en-us/aspnet/core/security/authentication/customize-identity-model?view=aspnetcore-10.0) porque el MVP asigna tres permisos individuales. Cada [política](https://learn.microsoft.com/en-us/aspnet/core/security/authorization/claims?view=aspnetcore-10.0) exige autenticación y un claim bwl:permission con el valor exacto edit, publish o availability. Ninguno implica los demás.
 
-Las políticas evalúan una identidad ya autenticada. Siguen pendientes la emisión de esa identidad, la comprobación de IsActive y la revocación de ARQ-02. El registro de servicios no aprovisiona usuarios ni expone rutas de autenticación.
+Las políticas evalúan una identidad ya autenticada. T07-D1 registra SignInManager y el esquema Identity.Application. D2 comprueba IsActive al iniciar sesión. La revocación y la comprobación de permisos vigentes en cada petición siguen pendientes de ARQ-02. El registro de servicios no aprovisiona usuarios.
+
+### T07-D1 · Cookies y antifalsificación
+
+[EditorialAuthentication](../Backend/Features/Authentication/EditorialAuthentication.cs) usa el proveedor de T07-C para ambas cookies. La variable opcional `Authentication__LifetimeHours` admite horas enteras positivas dentro del intervalo representable. Al omitirla se aplican ocho horas. La emisión fija el vencimiento absoluto, desactiva persistencia y renovación incluso si el llamador solicita otra duración. La configuración inválida mantiene cerrado el acceso privado.
+
+[EditorialAccess](../Backend/Features/Authentication/EditorialAccess.cs) ordena explícitamente el enrutamiento, la comprobación de disponibilidad y HTTPS, la autenticación, la validación de IAntiforgery y la autorización. Este orden evita que Minimal API inserte automáticamente la autenticación antes de la comprobación. Las rutas privadas se agrupan bajo `/api/auth` y `/api/admin`. GET, HEAD y OPTIONS deben permanecer sin efectos de escritura. Las demás solicitudes requieren la cabecera y la cookie incluso si se permite acceso anónimo. Las rutas públicas ignoran la cookie administrativa. Ver el [contrato HTTP](API-CONTRACTS.md#sesión-privada-y-permisos).
+
+#### T07-D2 · HTTPS local y flujo de autenticación
+
+El arranque sin parámetros conserva Vite en 127.0.0.1:5173 y la API HTTP en 127.0.0.1:5080 para la demo pública. El modo [dev.ps1 -TlsDirectory](../dev.ps1) usa exclusivamente HTTPS en 5443 y 5444. [Vite](../Frontend/vite.config.ts) hace de proxy local. Así se evita instalar un segundo proxy y se conserva un único origen del navegador.
+
+1. Preparar un perfil de navegador aislado y material TLS temporal autorizado, separado de los protectores de Data Protection. El certificado debe incluir 127.0.0.1 como IP en el SAN. Restringir la lectura de la clave privada a la cuenta de desarrollo. Para generar certificados persistentes o cambiar la confianza de Windows se necesita autorización específica.
+2. Seleccionar Development o Testing y configurar Storage__DatabasePath, DataProtection__KeysPath y DataProtection__TrustPath para ese entorno. En modo TLS, si no se ha indicado entorno, el script selecciona Development. Solo el proceso de Vite recibe NODE_EXTRA_CA_CERTS para validar el servidor local. El navegador abre https://127.0.0.1:5443/ y usa rutas relativas. El proxy HTTPS admite las cuatro rutas de autenticación y /api/health. Excluye /api/ready y retira las cookies de las solicitudes de recursos que no son de la API.
+3. Solicitar el token anónimo y enviar su valor en X-CSRF-TOKEN al iniciar sesión. El [backend](../Backend/Features/Authentication/AuthenticationEndpoints.cs) comprueba las credenciales con Identity, emite la cookie de sesión y elimina la cookie antifalsificación anterior. Repetir GET antiforgery con la nueva identidad antes de escribir. Al cerrar sesión el servidor elimina ambas cookies. Solicitar otro token anónimo antes del siguiente acceso.
+4. Comprobar que el navegador rechaza una autoridad desconocida sin omitir errores TLS. En el perfil autorizado verificar los atributos, el almacenamiento, el envío de cookies y el rechazo de tokens anteriores. No imprimir credenciales, cookies ni tokens. Las capacidades devueltas por session proceden del ticket. La revocación de copias sustraídas sigue pendiente de T07-E.
 
 | Límite | Responsabilidad prevista |
 |---|---|

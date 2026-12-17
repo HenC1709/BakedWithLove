@@ -1,0 +1,104 @@
+using System.Net;
+using System.Net.Security;
+using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
+using BakedWithLove.Api.Data;
+using BakedWithLove.Api.Features.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+
+namespace BakedWithLove.Api.Tests.Authentication;
+
+public sealed partial class DataProtectionTests
+{
+    private const string TestPassword = "Synthetic!7-Only";
+
+    private static X509Certificate2 LoopbackCertificate()
+    {
+        using var rsa = RSA.Create(2048);
+        var request = new CertificateRequest("CN=localhost", rsa, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        var names = new SubjectAlternativeNameBuilder();
+        names.AddIpAddress(IPAddress.Loopback);
+        request.CertificateExtensions.Add(names.Build());
+        request.CertificateExtensions.Add(new X509BasicConstraintsExtension(false, false, 0, true));
+        request.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension([new Oid("1.3.6.1.5.5.7.3.1")], true));
+        using var temporary = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddMinutes(-1), DateTimeOffset.UtcNow.AddHours(1));
+        return X509CertificateLoader.LoadPkcs12(temporary.Export(X509ContentType.Pkcs12), null);
+    }
+
+    private static HttpClient HttpsClient(WebApplication app, X509Certificate2 certificate, CookieContainer cookies)
+    {
+        var policy = new X509ChainPolicy
+        {
+            TrustMode = X509ChainTrustMode.CustomRootTrust,
+            CustomTrustStore = { certificate }
+        };
+        return new HttpClient(new SocketsHttpHandler
+        {
+            AllowAutoRedirect = false,
+            UseProxy = false,
+            CookieContainer = cookies,
+            SslOptions = new SslClientAuthenticationOptions { CertificateChainPolicy = policy }
+        })
+        { BaseAddress = new Uri(app.Urls.Single()) };
+    }
+
+    private async Task<WebApplication> StartAuthentication(X509Certificate2 certificate, bool initialize = true)
+    {
+        var storage = Storage();
+        if (initialize)
+            EditorialDataProtection.Initialize(storage);
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+        {
+            EnvironmentName = "Testing",
+            ContentRootPath = host.Environment.ContentRootPath
+        });
+        var dbPath = Path.Combine(temp.FullName, "synthetic.db");
+        builder.Configuration["Storage:DatabasePath"] = dbPath;
+        builder.WebHost.ConfigureKestrel(server => server.ConfigureHttpsDefaults(tls => tls.ServerCertificate = certificate));
+        builder.Logging.ClearProviders();
+        builder.Services.AddEditorialDataProtection(storage);
+        builder.Services.AddDbContext<BakedWithLoveDbContext>(options => SqliteStorage.Configure(options, dbPath));
+        builder.Services.AddEditorialIdentity();
+        builder.Services.AddEditorialAuthentication(builder.Configuration);
+        builder.Services.PostConfigure<CookieAuthenticationOptions>(IdentityConstants.ApplicationScheme,
+            options => options.TimeProvider = ticketClock);
+        var app = builder.Build();
+        app.UseEditorialAuthentication();
+        app.MapHealthEndpoints();
+        app.MapEditorialAuthentication();
+        if (initialize)
+            await SeedSyntheticIdentity(app.Services);
+        app.Urls.Add("https://127.0.0.1:0");
+        await app.StartAsync();
+        app.Services.GetRequiredService<KeyRingAvailability>().Refresh();
+        return app;
+    }
+
+    private static async Task SeedSyntheticIdentity(IServiceProvider services)
+    {
+        await using var scope = services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<BakedWithLoveDbContext>();
+        await db.Database.MigrateAsync();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        foreach (var name in new[] { "synthetic", "inactive", "locked" })
+        {
+            var user = new ApplicationUser
+            {
+                Id = name + "-id",
+                UserName = name,
+                IsActive = name != "inactive",
+                LockoutEnd = name == "locked" ? DateTimeOffset.UtcNow.AddHours(1) : null
+            };
+            Assert.True((await users.CreateAsync(user, TestPassword)).Succeeded);
+            if (name == "synthetic")
+                Assert.True((await users.AddClaimAsync(user, new Claim(EditorialIdentity.PermissionClaim, "edit"))).Succeeded);
+        }
+    }
+}

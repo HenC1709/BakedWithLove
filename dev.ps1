@@ -1,4 +1,6 @@
 #Requires -Version 7.0
+param([string] $TlsDirectory)
+
 $ErrorActionPreference = 'Stop'
 if (!$IsWindows) { throw 'Este script requiere Windows y PowerShell 7.' }
 
@@ -6,6 +8,21 @@ $backend = Join-Path $PSScriptRoot 'Backend'
 $frontend = Join-Path $PSScriptRoot 'Frontend'
 $apiUrl = 'http://127.0.0.1:5080'
 $webUrl = 'http://127.0.0.1:5173'
+if ($PSBoundParameters.ContainsKey('TlsDirectory')) {
+    if ([string]::IsNullOrWhiteSpace($TlsDirectory)) { throw 'Indica el directorio TLS.' }
+    $TlsDirectory = (Resolve-Path -LiteralPath $TlsDirectory).ProviderPath
+    $relative = [IO.Path]::GetRelativePath($PSScriptRoot, $TlsDirectory)
+    if (!$relative.StartsWith('..\') -and ![IO.Path]::IsPathRooted($relative)) {
+        throw 'Mantén los archivos TLS fuera del repositorio.'
+    }
+    foreach ($file in 'localhost.crt', 'localhost.key', 'ca.crt') {
+        if (!(Test-Path -LiteralPath (Join-Path $TlsDirectory $file) -PathType Leaf)) {
+            throw "Falta $file en el directorio TLS."
+        }
+    }
+    $apiUrl = 'https://127.0.0.1:5444'
+    $webUrl = 'https://127.0.0.1:5443'
+}
 
 foreach ($tool in 'dotnet.exe', 'node.exe', 'npm.cmd') {
     if (!(Get-Command $tool -CommandType Application -ErrorAction SilentlyContinue)) {
@@ -61,6 +78,19 @@ function Start-BwlDevProcess($directory, $command, $arguments) {
     $options.Environment['DOTNET_GENERATE_ASPNET_CERTIFICATE'] = 'false'
     $options.Environment['DOTNET_WATCH_SUPPRESS_LAUNCH_BROWSER'] = '1'
     $options.Environment['DOTNET_WATCH_SUPPRESS_BROWSER_REFRESH'] = '1'
+    $options.Environment.Remove('BWL_DEV_TLS') | Out-Null
+    if ($TlsDirectory) {
+        if ($directory -eq $backend) {
+            $options.Environment['Kestrel__Certificates__Default__Path'] = Join-Path $TlsDirectory 'localhost.crt'
+            $options.Environment['Kestrel__Certificates__Default__KeyPath'] = Join-Path $TlsDirectory 'localhost.key'
+            if (!$env:DOTNET_ENVIRONMENT -and !$env:ASPNETCORE_ENVIRONMENT) {
+                $options.Environment['DOTNET_ENVIRONMENT'] = 'Development'
+            }
+        } else {
+            $options.Environment['BWL_DEV_TLS'] = $TlsDirectory
+            $options.Environment['NODE_EXTRA_CA_CERTS'] = Join-Path $TlsDirectory 'ca.crt'
+        }
+    }
     $process = [Diagnostics.Process]::Start($options)
     $processes.Add($process)
     if (![BwlDevJob]::AssignProcessToJobObject($job, $process.Handle)) {
