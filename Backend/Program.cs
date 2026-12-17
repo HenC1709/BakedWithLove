@@ -2,6 +2,17 @@ using BakedWithLove.Api.Data;
 using BakedWithLove.Api.Features.Authentication;
 
 var builder = WebApplication.CreateBuilder(args);
+var protection = ProtectionStorage.Resolve(builder.Configuration, builder.Environment);
+if (args.Contains("--provision-data-protection"))
+{
+    Environment.ExitCode = EditorialDataProtection.ProvisionInteractive(protection);
+    return;
+}
+
+builder.Logging.AddFilter("Microsoft.AspNetCore.DataProtection", LogLevel.None);
+builder.Services.AddEditorialDataProtection(protection);
+if (protection is null)
+    Console.Error.WriteLine("Protección administrativa sin configurar o inaccesible.");
 builder.Services.AddDbContext<BakedWithLoveDbContext>(options =>
     SqliteStorage.Configure(options, builder.Configuration["Storage:DatabasePath"]));
 builder.Services.AddEditorialIdentity();

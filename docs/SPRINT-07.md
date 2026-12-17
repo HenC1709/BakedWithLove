@@ -301,3 +301,75 @@ El 15 de diciembre de 2026 se validó el commit 12b0cca sobre 1411baf. El árbol
 - El aislamiento impidió localizar el CLI ya restaurado y el navegador de Playwright. Los 120 primeros intentos de navegador fallaron al lanzarlo. Se verificó la instalación existente y se repitió la suite completa con acceso a esa caché. No se instalaron dependencias ni cambiaron los controles de prueba. VSTest informó del uso de un directorio temporal privado y Node de la preferencia de FORCE_COLOR sobre NO_COLOR.
 - **CI remota pendiente.** El [flujo actual](../.github/workflows/ci.yml) compila el backend y comprueba la ruta de vida. La ejecución de xUnit en CI sigue pendiente. Los resultados anteriores son locales.
 - Las migraciones de prueba se limitaron a archivos desechables. Se conservaron el stash 78ceefb y .gitattributes. B5 solo actualiza este seguimiento y el modelo de datos. T07-C queda fuera del cierre.
+
+## T07-C1 · Persistencia y cifrado inicial de Data Protection
+
+El 17 de diciembre de 2026 se implementó la [configuración de ARQ-04](ARQUITECTURA.md#arq-04--claves-de-aspnet-core-data-protection). El arranque HTTP y el aprovisionamiento inicial son operaciones separadas. El repositorio XML del framework conserva las claves fuera de la publicación. Cada entorno tiene su propio directorio y nombre de aplicación.
+
+### Trazabilidad de seguridad
+
+Henry confirmó el significado de SEG-05 y SEG-08 al autorizar C1, a partir de la evaluación original de T07. Sigue pendiente recuperar la formulación documental exacta de ambos controles. Las dos primeras filas recogen el alcance confirmado.
+
+| ID | Prioridad | Riesgo y evidencia de C1 |
+|---|---|---|
+| SEG-05 | Crítica | Persistencia sin protección adecuada en reposo. Se verificó la envoltura XML de DPAPI por usuario y de X.509 RSA sintético en Windows, el rechazo de una clave en claro y el fallo de descifrado sin certificado. Falta ejecutar en Linux y verificar los permisos del alojamiento. |
+| SEG-08 | Crítica | Exposición de secretos o material criptográfico mediante configuración, repositorio, argumentos, registros o procedimientos administrativos. La aplicación recibe rutas, filtra la categoría de registros de Data Protection y usa mensajes genéricos. Se añadieron exclusiones preventivas en Git. Queda pendiente verificar custodia, permisos y registros efectivos en el despliegue. |
+| SEG-23 | Crítica | Perder el anillo y el registro de inicialización simultáneamente no autoriza una instalación nueva. Se comprobó que el proveedor ordinario rechaza un almacén vacío antes y después de esa pérdida. Solo la operación interactiva autorizada puede iniciar la instalación desde la API. |
+| SEG-24 | Alta | Sustitución silenciosa por un proveedor efímero o sin protección. Las configuraciones inválidas conservan un repositorio que deniega el acceso y deshabilitan la generación automática. Se verificó el rechazo de Protect y de escrituras en claro. |
+
+### Evidencia local en Windows
+
+- Release con advertencias como errores, sin errores ni advertencias. Formato de ambos proyectos correcto. xUnit 165/165 sin omisiones, 151 anteriores y [14 casos nuevos](../Backend.Tests/Authentication/DataProtectionTests.cs). Copias temporales, sin restaurar paquetes, con claves y certificados sintéticos.
+- Se recrearon proveedores con otra raíz de publicación y se probó el aislamiento incluso compartiendo las claves con otro nombre de aplicación. La verificación de X.509 en Windows no valida la ejecución en Linux. Quedan pendientes el ensayo entre despliegues reales y las sesiones administrativas.
+- [Prueba HTTP](../Backend.Tests/Data/StorageReadinessTests.cs) con protección sin configurar. La vida conservó 200 y la disponibilidad respondió 503, 200 y 503 según el estado de la base temporal. Test-ApiHealth confirmó 200 en el puerto 5087 con la API compilada.
+- Sin ejecución del frontend ni CI remota. SEG-16 conserva el límite de 16 fallos controlados. SEG-17 y SEG-18 continúan pendientes. No se iniciaron C2, C3 ni T07-D.
+
+## T07-C2 · Indisponibilidad y resistencia ante fallos
+
+Se incorporó el [control privado de ARQ-04](ARQUITECTURA.md#arq-04--claves-de-aspnet-core-data-protection) sin rutas nuevas. El monitor funciona sin peticiones y deniega el uso de protectores ya cargados si el estado no es válido. Se mantienen los contratos de vida y disponibilidad pública.
+
+| Riesgo | Evidencia local de C2 |
+|---|---|
+| SEG-05 | El gestor independiente vuelve a leer las claves protegidas. Se mantuvieron las pruebas físicas de C1 y se rechazaron un XML corrupto, archivos modificados y otra instalación válida que sustituyó a la activa. |
+| SEG-08 | La prueba de arranque con XML corrupto comprobó el mensaje exacto y una única transición sin datos del archivo. La validación de custodia y registros del alojamiento continúa pendiente. |
+| SEG-23 | La pérdida conjunta del registro y el anillo bloqueó el proveedor en ejecución. El gestor nativo tampoco pudo recrear las claves. El bloqueo persistió al reconstruir el proveedor cuando pudo guardarse el indicador. |
+| SEG-24 | Los protectores ya creados y anidados rechazaron operaciones con estado inválido. Se conservó la prueba de C1 que rechaza configuraciones inválidas sin proveedor alternativo. |
+
+Validación en Windows sobre copias temporales y material sintético. Release con advertencias como errores y formato de ambos proyectos correctos. xUnit 179/179 sin omisiones, las 165 anteriores y [14 casos de C2](../Backend.Tests/Authentication/DataProtectionFailures.cs). Test-ApiHealth respondió 200 en 5087. La prueba con servidor activo comprobó el bloqueo automático sin tráfico privado, vida 200 y disponibilidad 503 sin base. La regresión de almacenamiento mantuvo el 200 con base válida.
+
+Windows denegó una escritura de control mediante una regla temporal de acceso al directorio. Al retirar la regla, el proveedor volvió a descifrar después de verificar el almacén. También se probó una apertura exclusiva real. Los demás escenarios indujeron pérdidas o cambios en archivos desechables y simularon el vencimiento mediante un reloj manual. No se ensayó una caída del sistema ni se validó Linux.
+
+Quedan pendientes la formulación documental original de SEG-05 y SEG-08, SEG-17, SEG-18 y la CI remota. SEG-16 conserva su alcance de 16 fallos controlados. Sin pruebas web, integración de sesiones ni inicio de C3.
+
+## T07-C3 · Rotación, recuperación y cierre técnico local de T07-C
+
+El 17 de diciembre de 2026 se completó la validación local de [ARQ-04](ARQUITECTURA.md#arq-04--claves-de-aspnet-core-data-protection) en Windows. La aplicación exige una raíz adicional `DataProtection__TrustPath` para la referencia de integridad y el segundo indicador de bloqueo. La instalación debe preparar ese directorio fuera del anillo. El arranque no importa automáticamente anillos anteriores ni crea una referencia a partir de los archivos que recibe.
+
+### Evidencia y límites
+
+- [Rotación y recuperación](../Backend.Tests/Authentication/DataProtectionRecovery.cs). Se forzó una nueva clave mediante el gestor nativo sin esperar 90 días. Los datos anteriores siguieron siendo legibles hasta la revocación. Se renovó un certificado RSA sintético, se descifraron ambas generaciones con sus protectores y se comprobó el rechazo con el certificado incorrecto.
+- La primera prueba de revocación encontró un descifrado con la caché anterior. El proveedor ahora comprueba el identificador de la clave contra las claves permitidas por la última inspección válida. Se repitió el rechazo con el protector activo y después de restaurar la copia.
+- Se restauraron el registro y los XML protegidos desde otra carpeta, sin incluir protectores ni inventario en la copia. Se rechazaron una clave ausente, XML y registro modificados, una revocación omitida, una copia anterior a la revocación y una referencia ausente. El ejercicio usó archivos sintéticos en el mismo equipo. No ensayó la transferencia ni el cifrado del paquete operativo completo.
+- [Monitor](../Backend.Tests/Authentication/DataProtectionTiming.cs). Se verificaron la programación inicial y el periodo de cinco segundos. Con reloj controlado, el último instante anterior a diez segundos conservó acceso y el límite exacto lo denegó. Se simularon inspecciones de 9 999, 10 000 y 15 000 ms. El plazo cuenta desde el inicio. Un error de lectura por apertura exclusiva denegó el acceso de inmediato y solo una comprobación satisfactoria lo restableció. El temporizador real también se ejercitó con la API activa.
+
+### Riesgos de prioridad alta
+
+| Control | Evidencia local en [pruebas de reinicio](../Backend.Tests/Authentication/DataProtectionRestart.cs) | Aceptación pendiente en S11 |
+|---|---|---|
+| SEG-25 | Mitigación parcial. Una regla NTFS denegó crear `protection.blocked`. Se confirmó la denegación del sistema operativo. Tras detectar la alteración, el proceso guardó el segundo bloqueo. Se retiró la regla, se restauró el XML original y otro proceso continuó bloqueado. | Denegar ambas escrituras y detener el proceso durante el incidente. Demostrar que un control externo conserva el cierre tras reiniciar, alerta al operador y exige revisión autorizada para reabrir. Sin esa garantía, impedir el reinicio desatendido ante la alerta de pérdida de persistencia. |
+| SEG-26 | Mitigación parcial. Con el primer proceso detenido se sustituyeron todas las claves y el registro por otra instalación válida y se añadió un inventario falso en el almacén. El siguiente proceso rechazó el conjunto y conservó la referencia externa original. | Demostrar que el responsable del volumen de claves no puede sustituir la referencia, cambiar su ruta ni restaurar versiones antiguas. Ensayar manipulación conjunta, pérdida de la autoridad y recuperación desde custodia independiente. La separación local de carpetas no demuestra independencia de permisos, volumen o identidad de servicio. |
+
+### Regresión final
+
+| Comprobación local | Resultado |
+|---|---|
+| Backend Release con advertencias como errores y formato de ambos proyectos | 0 errores, 0 advertencias, formato correcto |
+| xUnit | 196/196 sin omisiones, 179 anteriores y 17 de C3 |
+| Repetición de Data Protection | 45/45, incluidas en las 196 |
+| Test-ApiHealth y contratos HTTP | 200 en 5087 y regresiones de disponibilidad correctas |
+| ESLint, TypeScript y compilación Vite | Correctos |
+| Vitest | 41/41 |
+| Playwright Chromium en 320, 390, 768 y 1440 px | 120/120 |
+| Total sin duplicar la repetición | 357/357 |
+
+Las pruebas utilizaron copias temporales y dependencias existentes. T07-D y T07-E deberán probar la continuidad de cookies y sesiones reales, los permisos actuales y la invalidación exigida por ARQ-02. No se iniciaron esas tareas. Linux, custodia, recuperación operativa, tiempos reales y despliegue siguen pendientes. SEG-16 permanece limitado a 16 fallos controlados. SEG-17, SEG-18, la redacción documental original de SEG-05 y SEG-08 y la CI remota continúan pendientes.

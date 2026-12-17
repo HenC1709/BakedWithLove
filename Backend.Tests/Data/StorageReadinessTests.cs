@@ -1,5 +1,6 @@
 using System.Net;
 using BakedWithLove.Api.Data;
+using BakedWithLove.Api.Features.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Data.Sqlite;
@@ -44,6 +45,7 @@ public sealed class StorageReadinessTests : IDisposable
         var builder = WebApplication.CreateBuilder();
         builder.Configuration["Storage:DatabasePath"] = DatabasePath;
         builder.Configuration["Storage:PhotosPath"] = photos;
+        builder.Services.AddEditorialDataProtection(null);
         var app = builder.Build();
         app.MapHealthEndpoints();
         app.Urls.Add("http://127.0.0.1:0");

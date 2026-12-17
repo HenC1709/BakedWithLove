@@ -60,6 +60,54 @@ Permitir rotación normal y conservar claves y protectores anteriores mientras d
 
 Referencia de [configuración de Data Protection](https://learn.microsoft.com/en-us/aspnet/core/security/data-protection/configuration/overview?view=aspnetcore-10.0).
 
+#### T07-C1 · Primera instalación y arranque
+
+El operador prepara una raíz absoluta y privada en un volumen persistente, fuera del repositorio, la publicación y la raíz web. `DataProtection__KeysPath` indica esa raíz. Dentro prepara `<entorno>/Keys` vacío. El entorno admite Development, Testing, Staging o Production. [ProtectionStorage](../Backend/Features/Authentication/ProtectionStorage.cs) deriva el nombre `BakedWithLove.<entorno>` y rechaza rutas relativas, segmentos de ascenso y enlaces en la ruta. El operador debe impedir que otras identidades sustituyan los directorios o sus padres. Reservar escritura al servicio y lectura del anillo al respaldo autorizado.
+
+Desde C3 también se requiere `DataProtection__TrustPath`. Preparar un directorio privado absoluto, externo al repositorio y al despliegue, sin solapamiento con la raíz de claves. En Linux usar 0700. Separar su custodia de la del anillo y de los certificados. Una configuración sin este directorio mantiene deshabilitada la protección privada. No hay adopción automática de anillos anteriores a C3.
+
+- En Windows, ejecutar la instalación y el servicio con la misma cuenta y perfil. Usar permisos NTFS restringidos y dejar sin definir `DataProtection__CertificatePath`. DPAPI protege las claves para el usuario actual. Copiar el anillo por sí solo no permite trasladarlo a otra máquina.
+- En Linux, preparar la raíz, el directorio del entorno y Keys con permisos 0700. `DataProtection__CertificatePath` apunta a un archivo PEM externo al almacén, con certificado RSA vigente de al menos 2048 bits y su clave privada, montado como secreto de solo lectura para el servicio (0400). Mantener el PEM separado de las copias. Comprobar propietario, ACL y permisos efectivos en el alojamiento. El proceso solo recibe rutas. Nunca incluir el contenido del PEM en configuración, argumentos, registros o instrucciones de soporte.
+
+Solo para una primera instalación autorizada, el operador verifica la identidad del servicio, el entorno y el destino. Ejecuta la API con el único argumento `--provision-data-protection` en una consola interactiva y confirma el nombre exacto de la aplicación. El proceso termina sin servir HTTP. [EditorialDataProtection](../Backend/Features/Authentication/EditorialDataProtection.cs) reserva `<entorno>/initial-key` mediante creación exclusiva, genera una clave con el framework y comprueba su lectura antes de completar el registro con aplicación, identificador del protector e identificador de la primera clave. Un fallo puede dejar un registro incompleto. Conservar la evidencia y revisar la instalación antes de intervenir.
+
+En el arranque habitual, [ProtectedKeyRepository](../Backend/Features/Authentication/ProtectedKeyRepository.cs) comprueba el registro y la clave inicial al acceder al repositorio XML nativo. Rechaza escrituras de claves sin la envoltura cifrada esperada. Ante pérdida del registro, del anillo o de ambos, recuperar el conjunto desde una copia verificada. No repetir el aprovisionamiento como procedimiento de recuperación. El registro no sustituye los permisos ni constituye una prueba de integridad frente a un atacante con escritura.
+
+Conservar el registro junto al anillo para el ensayo de S11. C1 vincula el registro al SID de Windows o a la huella del certificado inicial. C3 permite reconocer este certificado entre los históricos.
+
+#### T07-C2 · Disponibilidad criptográfica privada
+
+[KeyRingAvailability](../Backend/Features/Authentication/KeyRingAvailability.cs) comprueba el almacén al iniciar el servicio y cada cinco segundos, incluso sin tráfico. [KeyRingInspection](../Backend/Features/Authentication/KeyRingInspection.cs) lee el registro y los XML, compara sus huellas SHA-256 con la última comprobación correcta y verifica las claves con un gestor nuevo sin generación automática. Si existe una ruta de certificado, vuelve a cargarlo. También escribe y lee un byte en un archivo exclusivo que se elimina al cerrar.
+
+El intervalo concentra el coste de lectura y descifrado en una sola comprobación periódica por proceso. [El proveedor privado](../Backend/Features/Authentication/GuardedProtectionProvider.cs) consulta el estado en memoria antes y después de proteger o descifrar, también para propósitos anidados. Solo acepta Available. Las escrituras de claves pasan por una comprobación adicional antes y después de persistir. La integración HTTP privada sigue pendiente.
+
+Un fallo puede pasar inadvertido hasta la siguiente inspección más su duración. Si la comprobación se retrasa o se atasca, el último resultado válido caduca a los diez segundos desde que empezó la inspección satisfactoria. La aplicación mide ese plazo con un reloj monotónico. Un cambio que se revierta entre dos lecturas puede pasar inadvertido. El plazo limita el uso del estado anterior, no garantiza una alerta en diez segundos.
+
+| Estado | Comportamiento |
+|---|---|
+| Unknown | Denegar hasta completar la primera comprobación. |
+| Available | Permitir mientras el resultado siga vigente. |
+| Unavailable | Denegar ante errores de acceso o E/S transitorios. Reabrir solo tras comprobar el mismo conjunto íntegro y recuperar escritura. Si al arrancar no se pudo resolver la configuración, corregirla y reiniciar. |
+| Blocked | Denegar ante pérdida, corrupción o cambio inesperado. La reaparición de los archivos no levanta el bloqueo. |
+
+Cuando detecta una pérdida o sustitución, el monitor intenta crear `<aplicación>.blocked` en la raíz de confianza y `protection.blocked` junto a `initial-key`. Cualquiera de los dos impide utilizar o aprovisionar el anillo tras reiniciar. Si fallan ambas escrituras, el bloqueo queda en memoria y el monitor emite una alerta. Mantener el editor cerrado y evitar el reinicio automático hasta revisar el incidente. Los diagnósticos registran transiciones sin rutas, excepciones, identificadores de claves ni contenido de archivos.
+
+#### T07-C3 · Rotación, revocación y recuperación
+
+[RingInventory](../Backend/Features/Authentication/RingInventory.cs) guarda fuera del anillo las huellas SHA-256 del registro, las claves y las revocaciones. El aprovisionamiento crea el inventario una sola vez. Para agregar una clave o una revocación, el repositorio verifica primero el inventario vigente, contrasta el nuevo XML con el que pidió escribir el framework y sustituye el inventario mediante un archivo temporal. Se presupone un único escritor. La escritura del XML y la del inventario son dos operaciones separadas. Una interrupción entre ellas deja una discrepancia que exige revisión. El servicio nunca reconstruye la referencia al arrancar.
+
+ASP.NET Core conserva la rotación automática predeterminada de 90 días. Al renovar el certificado RSA, configurar el nuevo en `DataProtection__CertificatePath` y los anteriores en `DataProtection__PreviousCertificatePaths__0`, `__1` y sucesivos. El certificado activo debe estar vigente. Un certificado histórico vencido puede seguir descifrando. Mantener los protectores necesarios para la clave inicial, claves anteriores y respaldos. Reiniciar con la configuración revisada y verificar datos anteriores y nuevos antes de habilitar el acceso. Renovar el certificado no vuelve a cifrar los XML anteriores. Ver la [configuración de certificados de ASP.NET Core](https://learn.microsoft.com/en-us/aspnet/core/security/data-protection/configuration/overview?view=aspnetcore-10.0).
+
+La caché nativa puede seguir usando un anillo anterior durante su actualización. El proveedor contrasta el identificador del [formato documentado de Data Protection](https://learn.microsoft.com/en-us/aspnet/core/security/data-protection/implementation/authenticated-encryption-details?view=aspnetcore-10.0) con el conjunto verificado de claves no revocadas. Rechaza cabeceras desconocidas y resultados de claves revocadas. El framework autentica y descifra los datos. Revalidar la cabecera al actualizar el runtime.
+
+**Procedimiento de recuperación para ensayar en S11**
+
+1. Detener las escrituras, conservar la evidencia y mantener cerrado el editor. Guardar el registro y todos los XML, incluidas las revocaciones, en la copia cifrada. Custodiar aparte el inventario vigente y los protectores.
+2. Restaurar en una carpeta aislada. Contrastar con la referencia actual obtenida del custodio independiente. Rechazar cualquier diferencia, incluida una copia anterior a una revocación. No aceptar una referencia aportada por la misma copia. Si falta la referencia actual, mantener el bloqueo.
+3. Comprobar con los protectores correspondientes que los datos vigentes se descifran y que los revocados se rechazan. No registrar los datos de prueba ni los secretos. Resolver los indicadores de bloqueo únicamente tras revisar la causa y autorizar la recuperación. Una restauración histórica de SQLite exige invalidar sesiones y revisar permisos conforme a ARQ-02 antes de reabrir.
+
+**Límite de confianza.** Dos rutas separadas pueden compartir volumen, permisos y administrador. Una identidad capaz de reemplazar también el inventario puede suplantar el conjunto. Si ambos indicadores son inaccesibles y los archivos originales reaparecen tras reiniciar, el inventario por sí solo no prueba que existió el incidente. S11 debe verificar una autoridad independiente con control de versiones, protección contra retrocesos y un bloqueo externo al proceso antes de habilitar la recuperación operativa.
+
 ### ARQ-05 · Recuperación del acceso administrativo
 
 **Implementación en S7 y simulacro en S11 antes del acceso de S12.** Para un único administrador se adopta recuperación asistida, sin registro público ni nuevo endpoint. Al dar de alta a Daniel, acordar con el titular dos vías independientes de verificación y un responsable operativo autorizado. No usar los datos provisionales de la demo.

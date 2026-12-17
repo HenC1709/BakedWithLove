@@ -16,3 +16,13 @@ Backend.Tests/TestResults/
 .taste-skill/
 .env
 .env.local
+*.pfx
+*.p12
+*.pem
+*.key
+key-*.xml
+revocation-*.xml
+initial-key
+protection.blocked
+BakedWithLove.*.inventory
+BakedWithLove.*.blocked
