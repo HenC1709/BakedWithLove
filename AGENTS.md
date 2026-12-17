@@ -129,3 +129,105 @@ No asumir avances que no estén respaldados por el código, Git o la documentaci
 Consultar las decisiones aprobadas antes de proponer alternativas.
 
 Mantener AGENTS.md como guía estable. Los avances, conteos de pruebas, commits y riesgos específicos pertenecen a los documentos del sprint.
+
+## 10. Comandos de referencia (PowerShell 7)
+
+Ejecutar desde la raíz del repositorio, salvo que se indique lo contrario.
+
+### Backend (.NET 10)
+
+dotnet restore
+dotnet build --no-restore
+dotnet test --no-build
+dotnet test --filter "FullyQualifiedName~<NombreDelTest>"
+dotnet run --project <src/BakedWithLove.Api>
+
+### Frontend (React + Vite)
+
+Ejecutar desde <frontend/>:
+
+npm run dev
+npm run build
+npm run lint
+npm run test            # Vitest
+npx playwright test     # E2E
+
+### Migraciones (EF Core)
+
+Crear una migración requiere autorización. Aplicarla sobre una base real, también.
+
+dotnet ef migrations add <Nombre> --project <src/...Infrastructure> --startup-project <src/...Api>
+
+### Notas de PowerShell 7
+
+- `&&` y `||` funcionan; en Windows PowerShell 5.1 no. Asumir siempre `pwsh`.
+- Variables de entorno: `$env:NOMBRE = "valor"` (no `export`).
+- Usar comillas en rutas con espacios y preferir rutas relativas.
+- No usar comandos de bash (`rm -rf`, `cat`, `grep`) sin verificar su equivalente.
+
+## 11. Estructura del repositorio
+
+<src/>        Backend (API, dominio, infraestructura)
+<tests/>      Pruebas xUnit
+<frontend/>   React + TypeScript + Vite
+<e2e/>        Pruebas Playwright (si están separadas)
+docs/         Documentación (ver sección 4)
+
+Mantener este mapa actualizado solo cuando cambie la estructura de carpetas, no con cada sprint.
+
+## 12. Convenciones de código
+
+- Idioma del código (clases, métodos, variables): <inglés / español>.
+- Idioma de comentarios y documentación: español.
+- C#: nullable habilitado, `async/await` de punta a punta, sin `.Result` ni `.Wait()`.
+- C#: inyección de dependencias nativa; no añadir contenedores de terceros.
+- TypeScript: modo `strict`, sin `any` salvo justificación documentada.
+- Seguir el formateo existente (`.editorconfig` / ESLint / Prettier) y no reformatear archivos que no se tocan.
+- Nombres de migraciones: descriptivos en PascalCase (`AddMenuItemPrice`).
+- Un cambio, un propósito: evitar refactors paralelos fuera del alcance autorizado.
+
+## 13. Seguridad y secretos
+
+- Los secretos nunca van en el repositorio ni en archivos versionados.
+- En desarrollo local usar `dotnet user-secrets` o variables de entorno.
+- Si falta un secreto necesario, detenerse e informar; no inventar valores ni usar placeholders que parezcan reales.
+- Fail closed, ejemplos concretos:
+  - Si falla la validación antiforgery, rechazar la petición.
+  - Si el usuario no está autenticado o no tiene el rol, devolver 401/403, nunca degradar a modo público.
+  - Si falta una configuración de seguridad, la aplicación no debe arrancar en silencio con valores inseguros.
+- No registrar en logs contraseñas, tokens, cookies ni datos personales.
+
+## 14. Ante dudas o bloqueos
+
+- Ante ambigüedad en el alcance, preguntar antes de asumir.
+- Si una validación falla, informar el fallo tal cual; no ajustar el test ni la configuración para que pase.
+- Si el trabajo requiere salirse del alcance autorizado, detenerse y proponerlo como tarea aparte.
+- Si algo del entorno no se puede verificar (CI, base real, certificados), declararlo como "pendiente", nunca como "superado".
+
+## 15. Plantilla de informe
+
+### Resumen
+<una o dos líneas>
+
+### Trabajo realizado
+- ...
+
+### Archivos afectados
+- ...
+
+### Validación
+| Tipo | Comando / método | Resultado |
+|---|---|---|
+| Estática | | |
+| Pruebas locales | | |
+| Integración real | | |
+| CI remota | | pendiente / ok |
+
+### Riesgos y pendientes
+- ...
+
+### Limitaciones (no ejecutado)
+- ...
+
+### Estado final
+<Completada / Parcial / Bloqueada>. Detenido a la espera de instrucciones.
