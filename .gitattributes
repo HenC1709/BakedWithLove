@@ -1,1 +1,5 @@
-.agents/** linguist-vendored
+/.agents/** linguist-vendored
+/.agents/** linguist-detectable=false
+
+/.codex/** linguist-vendored
+/.codex/** linguist-detectable=false
