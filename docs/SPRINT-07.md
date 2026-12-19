@@ -511,3 +511,43 @@ La espera mínima elegida de 200 ms amortigua diferencias en condiciones locales
 | SEG-46 · Reinicio o multiplicación de cuotas por proceso | Media | Pendiente de F2. El contador por cuenta de Identity sí persiste. |
 
 F2 y T07-G sin iniciar.
+
+## T07-F2 · Limitación del login y cierre técnico de T07-F
+
+Regresión final en Windows con datos sintéticos y copias temporales. 441/441 pruebas aprobadas, con 280 xUnit (273 anteriores y siete casos adicionales), 41 Vitest y 120 Playwright Chromium. Release con advertencias como errores, formato de ambos proyectos, ESLint, TypeScript, Vite y Test-ApiHealth correctos. CI remota, Linux y validación operativa pendientes. T07-G sin iniciar.
+
+Solo POST /api/auth/login. [Arquitectura y límites](ARQUITECTURA.md#t07-f2--control-de-solicitudes-de-login), [contrato](API-CONTRACTS.md) y [respuesta 429](API-DTO.md#errores-comprobables). Sin cambios de esquema, configuración de producción ni dependencias.
+
+### Pruebas locales y alcance
+
+- [Cuotas y confianza](../Backend.Tests/Authentication/LoginWindowTests.cs). La décima petición obtuvo sesión y la undécima devolvió 429 antes del CSRF. Con reloj monotónico controlado, Retry-After fue 60 al agotar cuota, 48 a los 12,501 s y 1 a los 59,999 s. A los 60 s se admitieron diez nuevas solicitudes. Se verificaron ventanas independientes, IPv4 mapeada, variantes de IPv6, encabezados falsos y un salto de proxy explícito sobre loopback. El anillo indisponible y HTTP sin TLS mantuvieron prioridad. No se esperó un minuto real.
+- [Concurrencia](../Backend.Tests/Authentication/LoginConcurrencyTests.cs). Con dos consultas de autenticación retenidas mediante interceptor, doce solicitudes de orígenes simulados recibieron 429 con Retry-After de un segundo y cero en cola. Solo se observaron las dos consultas iniciales. Health, ready, session y logout continuaron disponibles. Tras cancelar un cliente HTTPS y provocar una excepción de lectura en el otro, se recuperaron los dos permisos y un nuevo acceso tuvo éxito.
+- [Reinicio](../Backend.Tests/Authentication/LockoutRestartTests.cs). Tres procesos con SQLite temporal. Tras consumir la cuota y recibir 429, la siguiente instancia admitió la solicitud que completó el quinto fallo persistido. El tercer proceso respetó el bloqueo sin prolongarlo. Sin coincidencias de los valores sintéticos buscados en salida estándar y errores, incluida la cabecera IP falsificada. El examen no cubre registros de infraestructura externa.
+- Capacidad de particiones. Se ocuparon 4.096 entradas. La siguiente dirección fue rechazada sin expulsar cuotas activas y se admitió al vencer la ventana. Medición local de 2.155.672 bytes asignados en el hilo del ensayo, incluidas direcciones y aserciones. No mide memoria retenida ni garantiza un límite de bytes del proceso.
+
+### Uniformidad y espera de F1
+
+[Medición HTTPS](../Backend.Tests/Authentication/CredentialUniformityTests.cs) aislada en Windows. Veinte muestras por caso y modalidad después del calentamiento, con orden rotatorio y cuota independiente por ronda. Estado, cuerpo y cabeceras equivalentes salvo Date. Valores p50 / p95 en milisegundos.
+
+| Caso | Secuencial | Pares concurrentes |
+|---|---|---|
+| Inexistente | 205,76 / 211,60 | 207,15 / 216,44 |
+| Inactiva | 205,51 / 208,81 | 207,19 / 226,12 |
+| Bloqueada | 203,52 / 208,62 | 206,25 / 231,86 |
+| Contraseña incorrecta | 204,58 / 211,60 | 210,69 / 244,95 |
+
+Con dos solicitudes, la distancia máxima entre medianas fue 4,44 ms. El p95 más alto correspondió a la ruta con escritura de fallo. Se conserva la espera asíncrona de F1 fuera del permiso de verificación. Las respuestas pendientes aún consumen recursos. Estas muestras no demuestran tiempo constante ni capacidad sostenida bajo ataque.
+
+### Seguimiento de riesgos
+
+| Riesgo | Evidencia y pendientes |
+|---|---|
+| SEG-07 | Bloqueo y cuotas verificados en local. Pendientes carga real, NAT compartida y transporte en S11. |
+| SEG-15 | Uniformidad HTTP comprobada con uno y dos intentos simultáneos. Repetir tiempos y revisión de logs con proxy real en S11. |
+| SEG-42 | Los cuatro fallos concurrentes admitidos siguen contabilizados. Las pruebas reintentan únicamente tras 429 explícito por concurrencia. |
+| SEG-43 | Confianza restringida a IP configurada y último salto. Verificar red real, saneamiento y exclusión de acceso directo en S11. |
+| SEG-44 | Dos verificaciones, sin cola y particiones acotadas. Sigue siendo posible saturar los accesos con fuentes distribuidas o cuerpos lentos. Medir y ajustar en S11. |
+| SEG-45 | Abierto. Un tercero puede provocar otro bloqueo después del vencimiento. Mantener recuperación ARQ-05 y vigilancia operativa. |
+| SEG-46 | Reinicio de cuota confirmado. Varias instancias multiplicarían la capacidad. Revisar topología en S11 antes de escalar. |
+
+Incidencias del ensayo. Un reloj de prueba compartido con Data Protection causó tres 503 al simular el avance de ventana. Se aisló el reloj de cuotas. Se corrigieron comprobaciones de nulabilidad en las estadísticas de prueba y formato de bucles en el ensayo temporal.

@@ -69,6 +69,7 @@ public sealed partial class DataProtectionTests
             });
         app.UseEditorialAuthentication();
         app.MapHealthEndpoints();
+        app.MapEditorialAuthentication();
         app.MapGet("/probe", (HttpContext context) => context.User.Identity?.IsAuthenticated == true ? "private" : "public");
         app.MapGet("/api/auth/test-token", (HttpContext context, IAntiforgery csrf) =>
             Results.Text(csrf.GetAndStoreTokens(context).RequestToken!));

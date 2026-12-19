@@ -44,6 +44,8 @@ public sealed partial class DataProtectionTests
                 var remaining = process.StandardOutput.ReadToEndAsync(token);
                 var jar = new CookieContainer();
                 using var client = HttpsClient(origin, certificate, jar);
+                client.DefaultRequestHeaders.Add("X-Forwarded-For", "192.0.2.243");
+                secrets.Add("192.0.2.243");
                 var csrf = await RequestToken(client);
                 secrets.Add(csrf);
                 secrets.Add(jar.GetCookies(origin)[CsrfCookie]!.Value);
@@ -58,6 +60,15 @@ public sealed partial class DataProtectionTests
                     secrets.Add(csrf);
                     for (var i = 0; i < 4; i++)
                         await Denied(client, csrf);
+                    for (var i = 0; i < 4; i++)
+                    {
+                        using var invalid = await Submit(client, null);
+                        await CheckProblem(invalid, 400, "invalid_csrf");
+                    }
+                    using var limited = await Submit(client, csrf);
+                    await CheckProblem(limited, 429, "rate_limited");
+                    Assert.NotNull(limited.Headers.RetryAfter);
+                    Assert.False(limited.Headers.Contains("Set-Cookie"));
                     Assert.Equal(4, (await AccountState(db)).AccessFailedCount);
                 }
                 else if (run == 2)

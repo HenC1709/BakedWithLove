@@ -16,6 +16,7 @@ internal static class EditorialAuthentication
             && value < (DateTimeOffset.MaxValue - DateTimeOffset.UtcNow).TotalHours;
         services.AddSingleton(new EditorialLifetime(valid ? TimeSpan.FromHours(value) : null));
         services.AddScoped<EditorialSessions>();
+        services.AddLoginLimits(configuration);
         services.AddSingleton<IAntiforgeryAdditionalDataProvider, SessionAntiforgery>();
         services.AddAuthentication(Scheme).AddCookie(Scheme, options =>
         {

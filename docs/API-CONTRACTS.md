@@ -79,9 +79,11 @@ El navegador accederá al panel y la API bajo el mismo origen HTTPS. No guardar 
 | Método y ruta | Resultado previsto |
 |---|---|
 | GET /api/auth/antiforgery | Obtener el token para X-CSRF-TOKEN. El token autenticado se vincula a la sesión actual, incluso entre sesiones de la misma cuenta. |
-| POST /api/auth/login | Validar userName y password con Identity. Confirmar una sesión independiente antes de emitir la cookie. Devolver 200 con userId y permissions o 401 genérico ante credenciales rechazadas. Sin registro público. Bloqueo de cuenta en F1. Límite por IP pendiente de F2. |
+| POST /api/auth/login | Validar userName y password con Identity. Confirmar una sesión independiente antes de emitir la cookie. Devolver 200 con userId y permissions o 401 genérico ante credenciales rechazadas. Sin registro público. Aplicar los límites de F2 antes de autenticar. |
 | GET /api/auth/session | Identidad y capacidades verificadas contra SQLite. Sesión inválida o desactualizada devuelve 401. Si falla la consulta, devolver 503 y conservar la cookie. |
 | POST /api/auth/logout | Con identidad y CSRF válidos, confirmar la revocación de esa sesión, eliminar ambas cookies y responder 204. Las copias del ticket pierden acceso. Las demás sesiones permanecen válidas. |
+
+Solo POST /api/auth/login admite diez solicitudes por IP en cada ventana fija de 60 segundos. El control se ejecuta después de disponibilidad criptográfica y HTTPS, antes de cookies, CSRF, SQLite y credenciales. Consume cuota incluso una solicitud con token inválido o rechazada por concurrencia. Si se agota la cuota o la capacidad, responder 429 rate_limited, sin Set-Cookie, con no-store y Retry-After en segundos. No contabilizar ese rechazo como contraseña incorrecta. No se encolan solicitudes. Las demás rutas conservan sus contratos.
 
 Para credenciales completas, una cuenta inexistente, inactiva, bloqueada o una contraseña incorrecta reciben el mismo 401 unauthenticated sin indicar intentos restantes, vencimiento del bloqueo ni Retry-After. La entrada malformada o con campos obligatorios vacíos conserva 400 invalid_request. Si falla la lectura o la persistencia, devolver 503 authentication_unavailable sin emitir una sesión. El bloqueo impide iniciar sesión y conserva las sesiones ya válidas.
 

@@ -52,6 +52,7 @@ internal static class EditorialAccess
             }
         });
 
+        app.UseLoginLimits();
         app.UseAuthentication();
         app.Use(async (context, next) =>
         {

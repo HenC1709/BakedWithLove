@@ -70,11 +70,30 @@ public sealed partial class DataProtectionTests
         Assert.Empty(db.Set<AdministrativeSession>());
     }
 
+    private static async Task ConcurrentDenial(HttpClient client, string token)
+    {
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            using var result = await Submit(client, token, password: WrongPassword);
+            if (result.StatusCode != HttpStatusCode.TooManyRequests)
+            {
+                await CheckProblem(result, 401, "unauthenticated");
+                Assert.False(result.Headers.Contains("Set-Cookie"));
+                Assert.False(result.Headers.Contains("Retry-After"));
+                return;
+            }
+            await CheckProblem(result, 429, "rate_limited");
+            Assert.Equal(TimeSpan.FromSeconds(1), result.Headers.RetryAfter?.Delta);
+            await Task.Delay(TimeSpan.FromSeconds(1));
+        }
+        Assert.Fail("No se admitió la solicitud después de dos reintentos.");
+    }
+
     [Fact]
     public async Task LockoutSerializesFailuresWithoutExtendingOrRevokingSessions()
     {
         using var certificate = LoopbackCertificate();
-        await using var app = await StartAuthentication(certificate);
+        await using var app = await StartAuthentication(certificate, trustedProxy: "127.0.0.1");
         using var live = HttpsClient(app, certificate, new CookieContainer());
         await LoginAsEditor(live);
         using var scope = app.Services.CreateScope();
@@ -82,13 +101,16 @@ public sealed partial class DataProtectionTests
         var stamp = (await AccountState(db)).SecurityStamp;
         using var client = HttpsClient(app, certificate, new CookieContainer());
         var token = await RequestToken(client);
-        await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Denied(client, token)));
+        client.DefaultRequestHeaders.Add("X-Forwarded-For", "192.0.2.1");
+        await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => ConcurrentDenial(client, token)));
         var fourth = await AccountState(db);
         Assert.Equal(4, fourth.AccessFailedCount);
         Assert.Null(fourth.LockoutEnd);
 
         var earliest = DateTimeOffset.UtcNow.AddMinutes(15);
-        await Task.WhenAll(Enumerable.Range(0, 3).Select(_ => Denied(client, token)));
+        client.DefaultRequestHeaders.Remove("X-Forwarded-For");
+        client.DefaultRequestHeaders.Add("X-Forwarded-For", "192.0.2.2");
+        await Task.WhenAll(Enumerable.Range(0, 3).Select(_ => ConcurrentDenial(client, token)));
         var locked = await AccountState(db);
         Assert.Equal(0, locked.AccessFailedCount);
         Assert.InRange(locked.LockoutEnd!.Value, earliest, DateTimeOffset.UtcNow.AddMinutes(15));
@@ -105,6 +127,7 @@ public sealed partial class DataProtectionTests
 
         // Representar un plazo ya cumplido sin esperar quince minutos reales.
         var past = DateTimeOffset.UtcNow.AddMinutes(-1);
+        client.DefaultRequestHeaders.Remove("X-Forwarded-For");
         await db.Users.Where(u => u.Id == Account).ExecuteUpdateAsync(s => s.SetProperty(u => u.LockoutEnd, past));
         await Denied(client, token);
         Assert.Equal(1, (await AccountState(db)).AccessFailedCount);

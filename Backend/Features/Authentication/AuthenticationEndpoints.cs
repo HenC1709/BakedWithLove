@@ -25,7 +25,7 @@ internal static class AuthenticationEndpoints
             var tokens = antiforgery.GetAndStoreTokens(context);
             return Results.Ok(new { tokens.RequestToken });
         }).AllowAnonymous();
-        group.MapPost("/login", Login).AllowAnonymous();
+        group.MapPost("/login", Login).WithMetadata(new LoginEndpoint()).AllowAnonymous();
         group.MapGet("/session", (HttpContext context) => CurrentSession(context.User)).RequireAuthorization();
         group.MapPost("/logout", Logout).RequireAuthorization();
     }
@@ -56,6 +56,7 @@ internal static class AuthenticationEndpoints
         try
         {
             var user = await login.VerifyAsync(credentials.UserName, credentials.Password, context.RequestAborted);
+            LoginLimits.EndVerification(context);
             if (user == null)
                 return await RejectedAsync(started, context.RequestAborted);
 

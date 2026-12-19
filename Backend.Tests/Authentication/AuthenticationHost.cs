@@ -65,7 +65,8 @@ public sealed partial class DataProtectionTests
     }
 
     private async Task<WebApplication> StartAuthentication(X509Certificate2 certificate, bool initialize = true,
-        Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor? interceptor = null)
+        Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor? interceptor = null,
+        string? trustedProxy = null, TimeProvider? windowClock = null)
     {
         var storage = Storage();
         if (initialize)
@@ -77,6 +78,8 @@ public sealed partial class DataProtectionTests
         });
         var dbPath = Path.Combine(temp.FullName, "synthetic.db");
         builder.Configuration["Storage:DatabasePath"] = dbPath;
+        if (trustedProxy != null)
+            builder.Configuration["Authentication:TrustedProxies:0"] = trustedProxy;
         builder.WebHost.ConfigureKestrel(server => server.ConfigureHttpsDefaults(tls => tls.ServerCertificate = certificate));
         builder.Logging.ClearProviders();
         builder.Services.AddEditorialDataProtection(storage);
@@ -88,6 +91,8 @@ public sealed partial class DataProtectionTests
         });
         builder.Services.AddEditorialIdentity();
         builder.Services.AddEditorialAuthentication(builder.Configuration);
+        if (windowClock != null)
+            builder.Services.AddSingleton(_ => new LoginWindows(windowClock));
         builder.Services.PostConfigure<CookieAuthenticationOptions>(IdentityConstants.ApplicationScheme,
             options => options.TimeProvider = ticketClock);
         var app = builder.Build();

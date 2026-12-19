@@ -141,7 +141,17 @@ La caché nativa puede seguir usando un anillo anterior durante su actualizació
 
 Tras un fallo se inicia una transacción de escritura SQLite y se recarga la cuenta. Si cambió la identidad, el sello o la elegibilidad, se descarta el resultado anterior. AccessFailedAsync cuenta fallos consecutivos sin ventana temporal. El quinto establece un bloqueo de 15 minutos y reinicia el contador. Los rechazos durante el bloqueo no lo prolongan. Al expirar comienza otro ciclo. En el acceso correcto se comprueba de nuevo el bloqueo y se confirma el reinicio del contador en la misma transacción que el alta de sesión. El bloqueo por intentos no modifica el SecurityStamp.
 
-El proveedor reintenta contención BUSY/LOCKED dentro del límite SQLite existente de cinco segundos por comando. No se repite un incremento ni se reenvía una operación de resultado incierto tras un fallo de commit. Los errores de persistencia se traducen a indisponibilidad. La limitación de solicitudes y la confianza en proxies corresponden a F2.
+El proveedor reintenta contención BUSY/LOCKED dentro del límite SQLite existente de cinco segundos por comando. No se repite un incremento ni se reenvía una operación de resultado incierto tras un fallo de commit. Los errores de persistencia se traducen a indisponibilidad.
+
+### T07-F2 · Control de solicitudes de login
+
+[LoginLimits](../Backend/Features/Authentication/LoginLimits.cs) aplica el middleware Rate Limiting de ASP.NET Core solo al endpoint marcado de inicio de sesión, después de los controles de transporte y anillo. [LoginWindows](../Backend/Features/Authentication/LoginWindows.cs) administra una ventana de FixedWindowRateLimiter por dirección, con diez permisos, sin cola ni temporizador individual. Cada ventana comienza al primer intento y dura 60 segundos de reloj monotónico. Al vencer se elimina en la próxima solicitud. El control externo del vencimiento permite informar del tiempo restante. Dos ventanas contiguas admiten una ráfaga de hasta veinte solicitudes en su frontera.
+
+Límite local inicial de 4.096 direcciones. Si se alcanza, una dirección nueva recibe 429 hasta el primer vencimiento y las cuotas activas se conservan. La memoria puede mantenerse asignada hasta el siguiente login. ConcurrencyLimiter admite dos solicitudes sin cola desde antes de leer la cookie hasta finalizar la verificación, incluida la actualización de intentos. Se libera antes de la espera asíncrona de F1 y del alta de sesión. Ante salida anticipada, error o cancelación se libera al abandonar el middleware. Los límites son por proceso. Reiniciar borra las cuotas por IP y deja intacto Identity en SQLite.
+
+La fuente es RemoteIpAddress. Se normaliza la representación binaria, se unifica IPv4 mapeada en IPv6 y se comparte una cuota de reserva si falta la dirección. Por defecto no se procesan encabezados reenviados. Authentication:TrustedProxies admite una lista de IP explícitas. Solo para login y desde un par autorizado se acepta un salto de X-Forwarded-For, el situado más a la derecha. Nunca se toma HTTPS de X-Forwarded-Proto. Se rechaza la activación automática de reenvío. Vite local puede compartir cuota de loopback.
+
+En S11 verificar la lista de pares, saneamiento de encabezados en el proxy, TLS hasta Kestrel, exclusión pública de ready, redes compartidas, número de procesos y límites de transporte para cuerpos lentos. Medir CPU, memoria retenida, latencia y comportamiento de la web pública con tráfico representativo. La saturación distribuida puede ocupar las dos plazas o la tabla de direcciones y afectar a otros inicios. Mantener disponible la recuperación de ARQ-05.
 
 ### ARQ-05 · Recuperación del acceso administrativo
 
