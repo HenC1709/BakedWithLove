@@ -1,5 +1,7 @@
 # Sprint 7 · Datos y acceso editorial
 
+[Estado consolidado de T07-H, riesgos e inventario](#t07-h--consolidación-técnica-local)
+
 Inicio técnico el 14 de diciembre de 2026. La aprobación comercial del 13 de diciembre cubre la demo visual y el paso a S7. Henry autorizó comenzar por T01 y T02 del [roadmap](ROADMAP.md). Se mantiene el acceso de prueba previsto para S12.
 
 ## T01 · Inventario comercial
@@ -180,7 +182,7 @@ Objetivo tras el cierre local de T06. Integrar Identity en el contexto aprobado 
 | ID | Prioridad | Responsable | Estado y criterio de aceptación |
 |---|---|---|---|
 | SEG-13 | Media | T07-E | Pendiente de validación comercial de AUT-06. Cerrar globalmente desconectaría computador y teléfono. Acordar el alcance del cierre antes de implementarlo y verificar ambos dispositivos. |
-| SEG-14 | Alta | T07-G | Pendiente de definir AUT-08. Daniel deberá introducir la contraseña de forma privada sin acceder a la consola del servidor. Exigir código temporal de un solo uso y comprobar que el operador y los registros no reciben credenciales. |
+| SEG-14 | Alta | T07-G | G2 implementa el código temporal interno y G3 separa los comandos locales. Pendientes en S11 el aislamiento del titular, la restricción del shell y el transporte de AUT-08. |
 | SEG-15 | Alta | T07-F | Pendiente. Comprobar uniformidad de estado, cuerpo y cabeceras para credenciales incorrectas y cuentas inexistentes, desactivadas o bloqueadas. Comparar tiempos con pruebas específicas y mitigar diferencias que permitan identificar cuentas. |
 
 ### Validación local de T07-A
@@ -551,3 +553,316 @@ Con dos solicitudes, la distancia máxima entre medianas fue 4,44 ms. El p95 má
 | SEG-46 | Reinicio de cuota confirmado. Varias instancias multiplicarían la capacidad. Revisar topología en S11 antes de escalar. |
 
 Incidencias del ensayo. Un reloj de prueba compartido con Data Protection causó tres 503 al simular el avance de ventana. Se aisló el reloj de cuotas. Se corrigieron comprobaciones de nulabilidad en las estadísticas de prueba y formato de bucles en el ensayo temporal.
+
+### T07-G1 · Primera cuenta administrativa
+
+Implementación local pendiente de aprobación técnica. [Procedimiento y límites de confianza](ARQUITECTURA.md#alta-inicial-por-consola-privada--t07-g1). Sin rutas nuevas, migraciones, cambios de dependencias ni alta desde HTTP.
+
+`Program.cs` desvía el comando a `Features/Authentication/AdministratorProvisioning.cs`. Se exige el argumento único, terminal interactiva, configuración explícita de la base existente y protección disponible. La consola desactiva proveedores de registro, oculta las pulsaciones, limpia el búfer de entrada y evita mostrar excepciones. Identity necesita cadenas administradas cuya eliminación inmediata de memoria no se garantiza.
+
+`Data/ProvisioningDatabase.cs` reutiliza la comprobación de esquema de `Data/StorageReadiness.cs`. Antes de pedir credenciales consulta en modo lectura el historial, tablas y columnas, índices previstos, relaciones, 20 triggers, WAL, integridad física y referencial y ausencia de migración en curso, usuarios y revisiones. Cualquier autoría histórica exige conciliación externa (SEG-17/18). Estas verificaciones no autentican el origen de la copia ni certifican equivalencia de todo el DDL.
+
+Un mutex por ruta excluye ejecuciones en la misma sesión de Windows. La barrera final frente a sesiones distintas o rutas alternativas es repetir las comprobaciones dentro de la transacción de escritura de SQLite. No se mantiene esa transacción durante la interacción humana. Identity aplica F1 y guarda el usuario activo con bloqueo habilitado y las tres declaraciones de permiso en la misma transacción. Se vuelve a comprobar el anillo tras la entrada y antes del commit. Los bloqueos e inventarios de T07-C son independientes de la transacción SQLite.
+
+#### Evidencia de G1
+
+24 casos nuevos en `Backend.Tests/Authentication/AdministratorProvisioningTests.cs` y `ProvisioningRejectionTests.cs`. Windows, procesos locales, identidad sintética y almacenamiento temporal.
+
+| Grupo | Casos | Resultado observado |
+|---|---:|---|
+| Alta, repetición, simultaneidad y rollback | 4 | Una cuenta con tres permisos. Fallos inyectados después de cada guardado dejaron ambas tablas vacías y permitieron reintentar. |
+| Entrada simulada | 8 | Rechazo por entorno, titular, permisos, longitud, discrepancia, Esc y excepción. Sin eco de datos de prueba ni detalles internos. |
+| Almacenamiento y anillo | 8 | Rechazo previo al diálogo por ausencia, corrupción, bloqueo exclusivo de archivo, tabla o índice ausente, historial incompatible, autor huérfano o pérdida del marcador. |
+| Autoría y procesos con redirección | 3 | Conservación de referencias históricas. Salida 1 silenciosa con flujo redirigido, también con argumento adicional. |
+| Continuidad HTTP | 1 | Kestrel sin alta al arrancar, health y ready correctos e inicio HTTPS de la cuenta sintética después del alta. |
+
+Comprobación adicional en terminal interactiva Windows con Testing, DPAPI y SQLite temporal migrada. Un segundo proceso terminó con código 1 mientras el primero esperaba confirmación. Se completaron los seis campos sin eco, con salida 0. Una ejecución posterior terminó con código 1. No se comprobó una denegación por ACL ni aislamiento frente a un operador privilegiado.
+
+Incidencia corregida durante el ensayo. Cuatro casos rechazaron inicialmente la base migrada. La reconstrucción histórica de T07-B declara `Revisions.DraftKey` virtual sin tipo explícito. Se verificó esa representación física sin modificar las migraciones.
+
+Regresión local **465/465** (304 xUnit, 41 Vitest y 120 Playwright Chromium). Release sin errores ni advertencias, formato de ambos proyectos, ESLint, TypeScript, Vite y health HTTP 200 correctos. CI remota, Linux y operación real pendientes.
+
+#### Riesgos de G1 a S11
+
+| Riesgo | Prioridad | Seguimiento |
+|---|---|---|
+| SEG-47 · Alta duplicada o no autorizada | Crítica | Exclusión y atomicidad verificadas localmente. Pendientes custodia, autorización del operador y correspondencia entre entorno y base en S11. |
+| SEG-48 · Reutilización o consumo simultáneo de códigos | Crítica | Abierto para G2. Probar consumo único y expiración incluso bajo concurrencia. |
+| SEG-49 · Exposición de contraseña al operador | Crítica | Entrada sin eco verificada. Pendientes aislamiento del titular y pruebas de AUT-08 en G3/S11. |
+| SEG-50 · Recuperación fraudulenta por verificación insuficiente | Alta | Abierto. Ensayar los dos canales y el rechazo por discrepancias conforme a ARQ-05. |
+| SEG-51 · Reactivación de códigos al restaurar respaldos | Alta | Abierto para G2/S11. Invalidar códigos pendientes antes de reabrir el acceso, junto con la revisión de permisos y sesiones de SEG-10/34/41. |
+
+El alta inicial no restablece accesos ni desbloquea cuentas. Siguen pendientes la recuperación asistida y los controles operativos de SEG-06/08/14/45. Sin acceso remoto ni ejecución de G2, G3 o T07-H.
+
+### T07-G2 · Códigos de recuperación
+
+G1 aprobada localmente con 465 pruebas. G2 reutiliza [Identity y la protección del anillo](ARQUITECTURA.md#alcance-interno-de-t07-g2) y [AspNetUserTokens](MODELO-DATOS.md#recuperación-administrativa-t07-g2). Sin cambios de contratos HTTP, esquema, dependencias, interfaz ni transporte. No existe todavía un canal de recuperación para usuarios reales.
+
+Archivos de implementación en `Backend/Features/Authentication`. `EditorialIdentity.cs` registra el proveedor específico, `RecoveryTokenProvider.cs` genera el código y compara la huella, y `AdministrativeRecovery.cs` gestiona la transacción, el sello y las sesiones. El resultado de un reset rechazado es genérico. No se reintenta automáticamente una emisión o consumo cuyo resultado se desconoce.
+
+#### Pruebas de G2
+
+Regresión local **483/483** (322 xUnit, 41 Vitest y 120 Playwright Chromium). Release con advertencias como errores, ESLint, TypeScript, Vite y health HTTP 200 correctos. El formato detectó dos saltos de línea en un inicializador de prueba. Tras corregirlos se repitieron Release, formato de ambos proyectos y los 18 casos de G2 con éxito. CI remota, Linux, AUT-08 y recuperación operativa pendientes. G2 queda a la espera de aprobación técnica.
+
+18 casos adicionales en `Backend.Tests/Authentication/AdministrativeRecoveryTests.cs` y `RecoveryTransactionTests.cs`. Datos sintéticos, SQLite temporal y procesos de Windows.
+
+| Grupo | Casos | Criterio verificado |
+|---|---:|---|
+| Sesiones y cuentas | 3 | Rechazo de dos cookies y una copia, contraseña anterior y reutilización. F1, login ordinario, desbloqueo y conservación de permisos y activación. |
+| Vigencia, separación e integridad | 5 | Reloj simulado a 899, 900 y −1 segundos. Sustitución, otra cuenta, revocación, cambio de sello, fila manipulada e intento directo fuera del flujo. |
+| Concurrencia y reinicio | 4 | Dos conexiones independientes para emisión, consumo y fallos cuarto y quinto. Tras reiniciar el host sigue siendo posible acertar en el quinto intento. |
+| Fallos de persistencia | 4 | Triggers temporales abortan escrituras sobre usuario, sesiones y token. Se conserva el estado previo y se verifica la recuperación posterior. |
+| Diagnóstico y disponibilidad | 2 | Captura de registros con fallo SQLite inducido, sin secretos de prueba. Pérdida del marcador criptográfico y health público disponible. |
+
+Ensayo adicional fuera del conteo. En una copia temporal, dos procesos de prueba independientes compartieron exclusivamente la base, el anillo y el inventario sintéticos. El primero emitió y confirmó cuatro errores. El segundo confirmó la eliminación de la fila en el quinto fallo. Se eliminó la copia del ensayo. Sin entrega a personas ni transporte remoto.
+
+Incidencias del ensayo. La prueba de login volvió a pedir la emisión de la cookie antiforgery existente. Se reutilizó el token anónimo tras el rechazo, sin cambiar el servidor. El analizador xUnit2012 rechazó una aserción de colección. Se corrigió sin imprimir los valores inspeccionados.
+
+#### Seguimiento de riesgos tras G2
+
+| Riesgos | Estado y evidencia pendiente |
+|---|---|
+| SEG-06 y SEG-45 | Recuperación sintética de una cuenta bloqueada verificada. Continúan posibles el bloqueo reiterado y la pérdida de los canales de verificación. |
+| SEG-08 y SEG-14 | Huella protegida y registros locales comprobados. Pendientes la custodia, la entrega privada y los registros del alojamiento. |
+| SEG-47 y SEG-48 | Se conserva la exclusión de G1. Consumo único y límite de intentos comprobados localmente. Pendiente la autorización operativa del emisor. |
+| SEG-49 y SEG-50 | Abiertos. G3/S11 deberán demostrar aislamiento del titular, dos vías independientes de verificación y rechazo ante discrepancias. |
+| SEG-51 | Abierto. Ensayar en S11 una restauración anterior al consumo e impedir la reutilización de recuperaciones y sesiones antiguas antes de reabrir. |
+
+### T07-G3 · Interacción privada y cierre local de T07-G
+
+G1 y G2 aprobadas localmente. [Procedimiento de operador y titular](ARQUITECTURA.md#procedimiento-local-de-t07-g3). `Program.cs` selecciona un único comando antes del arranque web. `RecoveryConsole.cs` separa emisión y revocación del restablecimiento, con la entrada oculta de `AdministratorProvisioning.cs` y los controles de `ProvisioningDatabase.cs`. La recuperación admite cuentas e historial existentes. El alta inicial conserva sus dos vetos. Sin endpoints, migraciones, dependencias, transporte remoto ni alta de usuarios reales.
+
+#### Evidencias de G3
+
+**496/496 locales** con 335 xUnit, 41 Vitest y 120 Playwright Chromium. Se conservaron las 483 pruebas previas y se añadieron 13 casos. Release sin errores ni advertencias, formato de los dos proyectos, ESLint, TypeScript, Vite y health HTTP 200 correctos. Cierre local pendiente de aprobación técnica. CI remota, Linux y validación operativa en S11 pendientes. Sin iniciar T07-H.
+
+| Ensayo | Casos nuevos | Evidencia local |
+|---|---:|---|
+| Interacción de operador y titular | 1 | Pulsaciones sintéticas, salida de entrega separada, registros sin secretos, uso único, rechazo de sesión y contraseña anteriores, login HTTPS y health. |
+| Cancelación y datos no confirmados | 7 | Entorno, canales, usuario, Esc en los tres modos y contraseñas distintas. Conservación de la fila previa, hash, sello y sesión. Revocación explícita posterior. |
+| Procesos con redirecciones | 4 | Salida 1 silenciosa para los tres comandos y un argumento con valor adjunto, sin creación de base. |
+| Restauración aislada | 1 | Copia SQLite con una sesión, dos recuperaciones y un permiso retirado posteriormente. Reconciliación, eliminación y renovación de sellos en transacción sin servidor. Comprobación de identidades, cuenta inactiva, autor histórico y permisos efectivos. |
+
+Los tres primeros grupos están en `InteractiveRecoveryTests.cs`. `RestoredRecoveryTests.cs` contiene solo el ensayo sintético de mantenimiento. Tras reemplazar el hash restaurado se rechazaron la cookie copiada y la contraseña antigua. Se comprobaron ambos códigos anteriores antes de reabrir, login nuevo, edición permitida y publicación denegada. No se expuso una función de invalidación masiva en la consola.
+
+**Comprobación adicional de Windows fuera del conteo.** Terminal interactiva real con pulsaciones automatizadas, entorno Testing, DPAPI y SQLite temporal. Un argumento adicional fue rechazado. Se comprobó emisión, cancelación con Esc y consumo posterior del mismo código, sin eco de usuario, código ni contraseña durante la entrada. El operador ve el código emitido en su terminal privada. Una segunda recuperación se verificó con una copia de la base resultante en Kestrel HTTPS local, el mismo anillo y certificado sintético. Sesión inicial 401, login ordinario correcto, sesión 200 y health 200. Se eliminaron las copias del ensayo interactivo y su comprobación adicional.
+
+#### Riesgos residuales y límites de cierre
+
+| Riesgo | Resultado y pendiente |
+|---|---|
+| SEG-06, SEG-45 | Recuperación local verificada. Persisten la pérdida de ambos canales y los bloqueos deliberados. |
+| SEG-08, SEG-14, SEG-49 | Entrada oculta y separación funcional locales. SEG-49 abierto. El operador conoce el código y un administrador privilegiado puede controlar la terminal. Pendientes aislamiento del shell, registros efectivos y AUT-08. |
+| SEG-47, SEG-48 | Se conservan las garantías locales de alta inicial y consumo único. Pendientes permisos efectivos del operador y custodia del entorno. |
+| SEG-50 | Abierto. La declaración de dos canales es un control de procedimiento. Falta verificar contactos independientes, identidad y escalamiento real. |
+| SEG-10, SEG-17, SEG-18, SEG-34, SEG-41, SEG-51 | Ensayo local de conciliación, autoría e invalidación. SEG-51 abierto. S11 debe comprobar procedencia de respaldos, permisos, sellos, credenciales, claves y bloqueo de reapertura en el entorno definitivo. |
+
+## T07-H · Consolidación técnica local
+
+T07-A a T07-G aprobadas en local. Este apartado actualiza los estados históricos conservados en las secciones anteriores. T07-H queda a revisión del Tech Lead. Sin autorización de integración, publicación ni cierre definitivo del sprint.
+
+### Validación integral
+
+- Windows en copias temporales, dependencias ya disponibles, restauración .NET desde caché local. Release de API y pruebas sin errores ni advertencias, formato de ambos proyectos correcto. **496/496** con 335 xUnit sin omisiones, 41 Vitest y 120 Playwright Chromium. ESLint, TypeScript y Vite correctos. No se alteraron umbrales, filtros ni reintentos.
+- EF 10.0.16 confirmó coincidencia entre modelo y snapshot con `migrations has-pending-model-changes`. El listado sin conexión identifica InitialCatalogPersistence, AddAdministrativeIdentity y AddAdministrativeSessions. El estado aplicado se comprobó en las bases temporales mediante [9 pruebas de migraciones](../Backend.Tests/Data/MigrationTests.cs) y 37 de Identity y sesiones. Instalación limpia, actualización, Down y reaplicación, integridad, FK, índices, restricciones y las 20 definiciones de triggers verificadas. Sin generar migraciones.
+- [Sondas](../Backend.Tests/Data/StorageReadinessTests.cs) con 27 casos, incluido HTTP 503 de ready con esquema ausente, anterior o incompleto y 200 tras migrar. Health conserva HTTP 200 y el cuerpo esperado incluso ante fallos privados. El script independiente también confirmó health. El aviso de protección ausente al inspeccionar EF es el esperado para esta copia sin aprovisionar.
+- Las pruebas de Identity verifican los tres permisos independientes. Protección persistente, vencimiento absoluto, antiforgery por sesión, cierre individual, invalidación global por sello, bloqueo de cuenta, cuotas por IP y consola privada mantienen su cobertura. No existe acción de cierre global iniciada por el usuario. La evidencia de navegador Firefox con TLS es la de D2. No se repitió en H. Playwright ejercita la web pública.
+- Revisión del arranque y configuración. El servidor HTTP no invoca los comandos de alta, instalación de claves ni recuperación. No se encontraron usuarios sembrados, migraciones automáticas, certificados incluidos, excepciones HTTP privadas ni confianza automática en proxies. La instalación definitiva, los permisos, la terminación TLS y los secretos del alojamiento quedan fuera de esta revisión.
+- Revisión de duplicaciones. G1 y G3 repiten parte de la inicialización de consola y de las comprobaciones de terminal. Comparten lectura oculta, configuración y validación física de la base. Las definiciones históricas de triggers y los SQL de B1/B2 se conservan para reproducibilidad. B1 sigue siendo evidencia de revisión y no debe ejecutarse. No se modificó el comportamiento de la aplicación.
+
+### Registro consolidado de riesgos
+
+Una clasificación principal por riesgo. La verificación local cubre el escenario y sistema ensayados. Los riesgos parciales y pendientes siguen abiertos para su alcance restante. Se conserva la reserva sobre la formulación documental original de SEG-05 y SEG-08.
+
+| Estado principal | Cantidad | Alcance |
+|---|---:|---|
+| Mitigado y verificado localmente | 25 | Evidencia automatizada o ensayo local identificado |
+| Parcialmente mitigado | 15 | Quedan escenarios sin demostrar |
+| Abierto | 3 | Sin control suficiente para el caso residual |
+| Pendiente de integración en S8 | 1 | Escritura comercial |
+| Pendiente de validación operativa en S11 | 7 | Requiere entorno o procedimiento definitivo |
+
+**Mitigados y verificados localmente**
+
+- SEG-01 y SEG-02. Preservación de triggers, índices y restricciones. SEG-09 y SEG-11. Readiness del esquema y autoría referencial sintética.
+- SEG-03 y SEG-04. Permisos vigentes y antiforgery. SEG-12 y SEG-13. Copias de cookies revocadas y continuidad de otras sesiones conforme a AUT-06.
+- SEG-19, SEG-20 y SEG-21. Historial y esquema transaccionales, FK activas, limpieza y comprobación del catálogo.
+- SEG-23 y SEG-24. Aprovisionamiento explícito del anillo y rechazo de alternativas inseguras. SEG-27, SEG-28 y SEG-29. Atributos seguros, disponibilidad previa y evidencia HTTPS de D2.
+- SEG-31, SEG-32 y SEG-33. Cambio atómico del sello, duración absoluta y persistencia del logout. SEG-35, SEG-36, SEG-37 y SEG-39. Titular, commit previo a cookie, vencimiento común y antiforgery por sesión.
+- SEG-42 y SEG-48. Persistencia de incrementos concurrentes y consumo único del código.
+
+**Parcialmente mitigados**
+
+- SEG-05 y SEG-08. Protección en reposo y control de exposición local. Pendientes Linux, custodia y registros reales. SEG-06 y SEG-14. Recuperación local sin acreditar el canal privado definitivo.
+- SEG-07 y SEG-15. Cuotas, bloqueo y respuestas uniformes. Repetir carga y mediciones temporales en el alojamiento. Sin promesa de tiempo constante.
+- SEG-16. Solo 16 fallos controlados con rollback. Sin evidencia ante terminación abrupta, caída de sistema o corte eléctrico. SEG-22. El ejecutor externo debe abortar y revertir ante el primer error.
+- SEG-25 y SEG-26. Marcador externo e inventario comprobados localmente. Pendientes independencia real de custodia y pérdida simultánea de ubicaciones.
+- SEG-38 y SEG-40. Limpieza acotada y contención controlada. Falta carga sostenida. SEG-44. Dos verificaciones simultáneas y particiones acotadas, con saturación distribuida todavía posible.
+- SEG-47. Exclusión y alta transaccional verificadas. Autorización operativa del emisor pendiente. SEG-51. Invalidación sintética de códigos restaurados. Repetir con copias y procedimientos reales antes de reabrir.
+
+**Abiertos**
+
+- SEG-45. Un tercero puede iniciar otro ciclo de bloqueo. SEG-49. El operador conoce el código y no se ha demostrado aislamiento frente a privilegios del host. SEG-50. La declaración de dos canales no acredita identidad.
+
+**Pendiente de integración en S8**
+
+- SEG-30. Repetir la verificación de autorización dentro de cada escritura comercial y probar ambos órdenes de concurrencia. Solo se ensayaron operaciones sintéticas.
+
+**Pendientes de validación operativa en S11**
+
+- SEG-10, SEG-17 y SEG-18. Conciliar permisos vigentes y autores reales y ensayar recuperación completa tras Down destructivo de Identity.
+- SEG-34 y SEG-41. Invalidar sesiones y sellos restaurados antes de reabrir, incluso tras perder la tabla de revocaciones.
+- SEG-43 y SEG-46. Validar salto confiable, eliminación de cabeceras falsas y alcance por proceso de las cuotas en la topología definitiva.
+
+Siguen pendientes AUT-08, aislamiento del titular, verificación efectiva de identidad, Linux y recuperación operativa. Los ensayos sintéticos de G3 no autorizan acceso remoto ni reapertura en producción.
+
+### CI y preparación del PR
+
+El [workflow](../.github/workflows/ci.yml) conserva frontend con Playwright y el backend Release con health en Ubuntu. Añade un trabajo en Windows por DPAPI, ACL y bloqueo exclusivo de archivos. El trabajo restaura Backend.Tests y compila la API referenciada y las pruebas en Release antes de ejecutar dotnet test. Cada comando se ejecuta en su propio paso, sin tolerancia a errores ni reintentos. Se comprobó la estructura YAML y se ejecutaron los controles locales. La ejecución remota y la exigencia del nuevo check en la protección de rama siguen pendientes. Un push por sí solo no dispara este workflow sin un evento de PR hacia main o de grupo de integración.
+
+Base local `main` y ancestro común `9729738`. Hasta `57cc4d9` hay 20 commits de la rama, 111 archivos, 13 405 líneas añadidas y 54 eliminadas. El inventario del candidato incluye además los cambios locales y los archivos sin seguimiento. La comparación incluye el sprint completo, también ajustes de documentación de S6.
+
+**Candidato local frente a main.** 123 archivos, 108 añadidos, 15 modificados y ninguno eliminado. 15 349 líneas añadidas y 56 eliminadas. Cómputo con git diff --numstat y líneas de los archivos nuevos sin seguimiento. El inventario incluye este documento.
+
+- Inspección de rutas y patrones de secretos en el candidato y en las adiciones del historial de la rama. Se revisaron las coincidencias de credenciales sintéticas y el argumento inválido de prueba. Sin indicios de secretos reales, claves privadas, certificados, bases, temporales o binarios accidentales. Es una revisión heurística.
+- `git diff --check main` señala cinco avisos en los cuatro SQL históricos. Hay una línea con espacios en B2 Down y cuatro finales con línea vacía. No se editaron los artefactos históricos. Sin avisos en el resto del diff rastreado.
+- **Antes de abrir el PR**, el Tech Lead debe incorporar el trabajo local de G y H, incluidos 11 archivos sin seguimiento (seis de pruebas y cinco de backend), revisar la versión final y publicar la rama. Un PR del HEAD actual omitiría G y la actualización de CI. Sin cambios funcionales pendientes de autorización identificados en esta revisión. Ninguna comprobación local autoriza merge.
+
+<details>
+<summary>Añadidos (108)</summary>
+
+```text
+.config/dotnet-tools.json
+.gitattributes
+Backend.Tests/Authentication/AdministrativeRecoveryTests.cs
+Backend.Tests/Authentication/AdministratorProvisioningTests.cs
+Backend.Tests/Authentication/AuthenticationEndpointTests.cs
+Backend.Tests/Authentication/AuthenticationHost.cs
+Backend.Tests/Authentication/CredentialUniformityTests.cs
+Backend.Tests/Authentication/CurrentAuthorizationTests.cs
+Backend.Tests/Authentication/DataProtectionFailures.cs
+Backend.Tests/Authentication/DataProtectionRecovery.cs
+Backend.Tests/Authentication/DataProtectionRestart.cs
+Backend.Tests/Authentication/DataProtectionTests.cs
+Backend.Tests/Authentication/DataProtectionTiming.cs
+Backend.Tests/Authentication/EditorialIdentityTests.cs
+Backend.Tests/Authentication/EditorialPipeline.cs
+Backend.Tests/Authentication/EditorialPipelineTests.cs
+Backend.Tests/Authentication/IndividualSessionTests.cs
+Backend.Tests/Authentication/InteractiveRecoveryTests.cs
+Backend.Tests/Authentication/LockoutRestartTests.cs
+Backend.Tests/Authentication/LockoutTests.cs
+Backend.Tests/Authentication/LoginConcurrencyTests.cs
+Backend.Tests/Authentication/LoginWindowTests.cs
+Backend.Tests/Authentication/ProvisioningRejectionTests.cs
+Backend.Tests/Authentication/RecoveryTransactionTests.cs
+Backend.Tests/Authentication/RestoredRecoveryTests.cs
+Backend.Tests/Authentication/SecurityTransactionTests.cs
+Backend.Tests/Authentication/SessionPersistenceTests.cs
+Backend.Tests/BakedWithLove.Api.Tests.csproj
+Backend.Tests/Catalog/ProductEntryTests.cs
+Backend.Tests/Data/AdministrativeSessionCleanupTests.cs
+Backend.Tests/Data/AdministrativeSessionMigrationTests.cs
+Backend.Tests/Data/CatalogSchema.cs
+Backend.Tests/Data/IdentityMigrationCatalog.cs
+Backend.Tests/Data/IdentityMigrationIntegrity.cs
+Backend.Tests/Data/IdentityMigrationRollback.cs
+Backend.Tests/Data/IdentityMigrationTests.cs
+Backend.Tests/Data/MigrationTests.cs
+Backend.Tests/Data/PublicSequenceTests.cs
+Backend.Tests/Data/RelationalSchemaTests.cs
+Backend.Tests/Data/RevisionRoundTripTests.cs
+Backend.Tests/Data/SqliteBackupTests.cs
+Backend.Tests/Data/SqliteSettingsTests.cs
+Backend.Tests/Data/StorageReadinessTests.cs
+Backend.Tests/Publishing/MenuRevisionTests.cs
+Backend.Tests/Scheduling/BusinessScheduleTests.cs
+Backend.Tests/Scheduling/InvalidScheduleTests.cs
+Backend/Data/AdministrativeSessionCleanup.cs
+Backend/Data/BakedWithLoveDbContext.cs
+Backend/Data/Configurations/CatalogConfiguration.cs
+Backend/Data/Configurations/IdentityConfiguration.cs
+Backend/Data/Configurations/RevisionConfiguration.cs
+Backend/Data/Configurations/ScheduleConfiguration.cs
+Backend/Data/Configurations/SchemaGuards.cs
+Backend/Data/Entities/AdministrativeSession.cs
+Backend/Data/Entities/CatalogRows.cs
+Backend/Data/Entities/Revision.cs
+Backend/Data/Migrations/20261215013445_InitialCatalogPersistence.cs
+Backend/Data/Migrations/20261215013445_InitialCatalogPersistence.Designer.cs
+Backend/Data/Migrations/20261216002831_AddAdministrativeIdentity.cs
+Backend/Data/Migrations/20261216002831_AddAdministrativeIdentity.Designer.cs
+Backend/Data/Migrations/20261216002831_AddAdministrativeIdentity.Guards.cs
+Backend/Data/Migrations/20261216002831_AddAdministrativeIdentity.Rebuild.cs
+Backend/Data/Migrations/20261219003742_AddAdministrativeSessions.cs
+Backend/Data/Migrations/20261219003742_AddAdministrativeSessions.Designer.cs
+Backend/Data/Migrations/BakedWithLoveDbContextModelSnapshot.cs
+Backend/Data/ProvisioningDatabase.cs
+Backend/Data/PublicSequence.cs
+Backend/Data/RevisionMapping.cs
+Backend/Data/SqliteStorage.cs
+Backend/Data/StorageReadiness.cs
+Backend/Features/Authentication/AdministrativeRecovery.cs
+Backend/Features/Authentication/AdministratorProvisioning.cs
+Backend/Features/Authentication/ApplicationUser.cs
+Backend/Features/Authentication/AuthenticationEndpoints.cs
+Backend/Features/Authentication/EditorialAccess.cs
+Backend/Features/Authentication/EditorialAuthentication.cs
+Backend/Features/Authentication/EditorialDataProtection.cs
+Backend/Features/Authentication/EditorialIdentity.cs
+Backend/Features/Authentication/EditorialLogin.cs
+Backend/Features/Authentication/EditorialPassword.cs
+Backend/Features/Authentication/EditorialSecurityChanges.cs
+Backend/Features/Authentication/EditorialSessions.cs
+Backend/Features/Authentication/EditorialSessionValidator.cs
+Backend/Features/Authentication/GuardedProtectionProvider.cs
+Backend/Features/Authentication/KeyRingAvailability.cs
+Backend/Features/Authentication/KeyRingInspection.cs
+Backend/Features/Authentication/LoginLimits.cs
+Backend/Features/Authentication/LoginWindows.cs
+Backend/Features/Authentication/ProtectedKeyRepository.cs
+Backend/Features/Authentication/ProtectionStorage.cs
+Backend/Features/Authentication/RecoveryConsole.cs
+Backend/Features/Authentication/RecoveryTokenProvider.cs
+Backend/Features/Authentication/RingInventory.cs
+Backend/Features/Authentication/SessionAntiforgery.cs
+Backend/Features/Availability/Availability.cs
+Backend/Features/Catalog/ProductEntry.cs
+Backend/Features/Publishing/MenuDraft.cs
+Backend/Features/Publishing/MenuRevision.cs
+Backend/Features/Scheduling/BusinessSchedule.cs
+Backend/Features/Scheduling/ServiceDay.cs
+dev.ps1
+docs/API-DTO.md
+docs/INC-S6-001.md
+docs/SPRINT-07.md
+docs/sql/T07-B1/AddAdministrativeIdentity.Down.sql
+docs/sql/T07-B1/AddAdministrativeIdentity.Up.sql
+docs/sql/T07-B2/AddAdministrativeIdentity.Down.sql
+docs/sql/T07-B2/AddAdministrativeIdentity.Up.sql
+```
+
+</details>
+
+<details>
+<summary>Modificados (15)</summary>
+
+```text
+.github/workflows/ci.yml
+.gitignore
+AGENTS.md
+Backend/BakedWithLove.Api.csproj
+Backend/Program.cs
+docs/API-CONTRACTS.md
+docs/ARQUITECTURA.md
+docs/DEMO-VISUAL.md
+docs/DEUDA-TECNICA.md
+docs/MODELO-DATOS.md
+docs/ROADMAP.md
+docs/SPRINT-06.md
+docs/VALIDACION.md
+Frontend/vite.config.ts
+README.md
+```
+
+</details>

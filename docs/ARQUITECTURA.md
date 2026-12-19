@@ -153,18 +153,55 @@ La fuente es RemoteIpAddress. Se normaliza la representación binaria, se unific
 
 En S11 verificar la lista de pares, saneamiento de encabezados en el proxy, TLS hasta Kestrel, exclusión pública de ready, redes compartidas, número de procesos y límites de transporte para cuerpos lentos. Medir CPU, memoria retenida, latencia y comportamiento de la web pública con tráfico representativo. La saturación distribuida puede ocupar las dos plazas o la tabla de direcciones y afectar a otros inicios. Mantener disponible la recuperación de ARQ-05.
 
+### Alta inicial por consola privada · T07-G1
+
+Con autorización para la instalación, ejecutar desde el directorio de la API publicada `dotnet BakedWithLove.Api.dll --provision-admin` en una terminal local privada, sin redirecciones, grabación ni transcripción. Es un modo de ejecución independiente que termina sin iniciar HTTP. El arranque normal no crea usuarios.
+
+1. El responsable comprueba fuera de la aplicación la identidad del titular, los dos canales de ARQ-05, el entorno efectivo, la ruta absoluta explícita `Storage:DatabasePath` y la correspondencia de esa base con la instalación. El esquema no vincula la base a un entorno. Usar SQLite ya migrada en WAL y el anillo e inventario de ARQ-04 con la identidad del servicio. El comando no migra ni inicializa claves.
+2. Confirmar el identificador exacto mostrado (por ejemplo `BakedWithLove.Testing`), escribir el usuario del titular dos veces y autorizar literalmente `edit publish availability`. Si hay dudas, cancelar con Esc. La repetición evita errores de tecleo y requiere comprobación humana de titularidad.
+3. El titular introduce y repite en privado su contraseña conforme a F1. Toda entrada está oculta. No usar argumentos, variables, portapapeles, archivos ni automatización de entrada. El operador custodia la terminal sin observar el teclado ni dar acceso al shell. La consola presupone un equipo y operador confiables. No protege contra captura privilegiada, volcados de memoria o un administrador del sistema hostil.
+4. Salida 0 indica confirmación. Ante salida distinta de cero o interrupción verificar el estado antes de reintentar. Cualquier usuario previo o revisión histórica impide el alta. Escalar a conciliación si hay autores pendientes. No borrar usuarios, editar atribuciones ni usar este comando como recuperación.
+
+AUT-08 queda como objetivo para G3 y S11. G1 no habilita sesiones remotas. La restricción del acceso físico y de terminales remotas corresponde al sistema operativo. Pendientes el aislamiento del titular en G3 y la comprobación operativa de permisos, restauración y Linux en S11.
+
 ### ARQ-05 · Recuperación del acceso administrativo
 
 **Implementación en S7 y simulacro en S11 antes del acceso de S12.** Para un único administrador se adopta recuperación asistida, sin registro público ni nuevo endpoint. Al dar de alta a Daniel, acordar con el titular dos vías independientes de verificación y un responsable operativo autorizado. No usar los datos provisionales de la demo.
 
 1. Registrar solicitud y motivo. Verificar la identidad por los canales previamente acordados. Ante discrepancias suspender el trámite, sin revelar si existe la cuenta. Limitar intentos y registrar el resultado sin secretos.
-2. El operador autorizado inicia en consola privada un restablecimiento mediante Identity. Entregar por canal verificado un código de un solo uso, vinculado al usuario, con vigencia propuesta de 15 minutos. Daniel introduce el código y su nueva contraseña en una sesión privada supervisada sin exponerla al operador. No guardar secretos en registros, historial de comandos ni tickets.
+2. El operador autorizado inicia en consola privada un restablecimiento mediante Identity. Entregar por canal verificado un código de un solo uso, vinculado al usuario, con vigencia máxima de 15 minutos. Daniel introduce el código y su nueva contraseña en una sesión privada supervisada sin exponerla al operador. No guardar secretos en registros, historial de comandos ni tickets.
 3. Tras el cambio, invalidar códigos anteriores y todas las sesiones mediante ARQ-02. Mantener permisos y estado de la cuenta. Si la cuenta estaba desactivada, exigir revisión independiente para reactivarla. Avisar al titular y exigir inicio de sesión ordinario.
 4. Si se pierden ambos canales, escalar a verificación documentada de titularidad con BakedWithLove. No usar cuentas universales, contraseñas predeterminadas ni modificaciones manuales de tablas.
 
 **Aceptación.** Un código vencido, repetido o de otra cuenta no funciona. Verificar que el restablecimiento válido elimina el acceso con la contraseña y las cookies anteriores, no concede permisos adicionales y deja constancia sin credenciales. Ensayar también la falta de un canal confirmado y la cuenta desactivada.
 
 Referencia de [OWASP para recuperación de cuentas](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html).
+
+#### Alcance interno de T07-G2
+
+`AdministrativeRecovery` ofrece emisión, revocación y restablecimiento a la consola privada de G3. No se publica por HTTP. La verificación de identidad, la entrega y la entrada privada quedan fuera del servicio. Ninguna transacción espera interacción humana, red ni mensajería. El código se devuelve una vez en memoria tras confirmar la emisión. Si se pierde, volver a verificar la autorización y emitir otro. No registrar entradas, resultados secretos ni objetos de Identity.
+
+El proveedor específico de Identity solo acepta el propósito de restablecimiento y la cuenta preparada en un ámbito nuevo. La [fila de recuperación](MODELO-DATOS.md#recuperación-administrativa-t07-g2) se lee bajo la transacción de escritura de SQLite. Un fallo al confirmar impide declarar éxito o entregar un código. Si el resultado es incierto, detener el trámite y verificar el estado antes de reintentar. La indisponibilidad criptográfica impide operar.
+
+Identity valida F1, sustituye el hash y renueva el sello. Se exige una contraseña distinta a la actual. La verificación local de reutilización y el hash se ejecutan dentro de la transacción. La misma confirmación elimina la recuperación, reinicia el contador de login, retira el bloqueo temporal y revoca las sesiones del titular. Conserva identidad, estado, permisos y atribuciones. No se emiten cookies. Una cuenta desactivada sigue sin poder entrar.
+
+#### Procedimiento local de T07-G3
+
+El alta y la recuperación se ejecutan fuera del servidor HTTP. La [consolidación de T07](SPRINT-07.md#t07-h--consolidación-técnica-local) separa las garantías probadas en Windows de las comprobaciones de escrituras en S8 y de operación en S11.
+
+**Verificación independiente.** El responsable autorizado consulta el registro de titularidad acordado durante el alta. Contrasta la solicitud mediante dos canales ya registrados con controles de acceso independientes. Por ejemplo, llamar al número preacordado y solicitar confirmación por una segunda vía que no dependa del mismo dispositivo o cuenta. Iniciar ambos contactos desde el registro previo, sin usar datos propuestos durante la solicitud. Confirmar en ambos la identidad, el negocio y la petición concreta. Ante discrepancia, canal perdido o dependencia común, detener la emisión y escalar conforme a ARQ-05. Registrar responsable, hora, referencia del trámite y resultado sin secretos ni datos personales en logs. Escribir `DOS CANALES` solo confirma la declaración del operador. El software no verifica esos contactos.
+
+**Terminal.** Usar una consola privada local sin grabación, transcripción, redirección o captura de pantalla. Comprobar la instalación, identidad del servicio, base absoluta ya migrada en WAL y protección de ARQ-04. Cada comando admite un único argumento de modo. No pasar datos por argumentos, archivos, variables ni portapapeles.
+
+| Responsable | Comando desde la API publicada | Procedimiento |
+|---|---|---|
+| Operador | `dotnet BakedWithLove.Api.dll --issue-recovery` | Tras la verificación, repetir el entorno y el usuario, declarar ambos canales y confirmar con `EMITIR`. Se sustituye inmediatamente cualquier código previo. Entregar el código por la vía verificada y pulsar una tecla para ocultarlo. |
+| Titular | `dotnet BakedWithLove.Api.dll --recover-password` | En un proceso nuevo, introducir personalmente usuario, código, contraseña nueva y repetición. El operador se aparta del teclado y la pantalla. El último Enter confirma. La aplicación termina sin iniciar sesión. |
+| Operador | `dotnet BakedWithLove.Api.dll --revoke-recovery` | Ante abandono o entrega incierta, confirmar entorno y usuario y escribir `REVOCAR`. Afecta al código vigente de esa cuenta. Coordinar para evitar revocar una emisión posterior. |
+
+Esc o Ctrl+C durante la entrada y antes de confirmar cancelan sin enviar la operación. Una vez emitido, ocultar el código no revoca la fila. Ante salida 1 o interrupción durante la confirmación, comprobar el estado antes de reintentar. Salida 0 indica operación confirmada. Tras un cambio correcto, avisar por un canal independiente y exigir un login ordinario.
+
+**Límites.** El titular solo debe interactuar con el proceso de cambio ya iniciado, sin control del shell al terminar. La separación es funcional. La aplicación no impone roles del sistema operativo a quien pueda lanzar comandos, no distingue por sí sola una terminal local de una remota y no impide que un operador que conoce el código intente usarlo. Limpiar la pantalla no garantiza borrar el historial de la terminal. No habilitar atención remota ni entregar un shell al titular. AUT-08, aislamiento efectivo, permisos del host, custodia de registros y Linux siguen pendientes de S11.
 
 ### Sustitución progresiva de la maqueta
 
@@ -249,7 +286,10 @@ Se reservan para copias normalizadas, miniaturas, derivados completos y trabajo 
 1. Reservar una ventana de respaldo. Suspender escrituras, cambios de esquema y purga de fotos. Conservar disponibles las lecturas. Identificar revisión y secuencia de referencia.
 2. Abrir origen y destino separados. Crear una copia nueva mediante [SqliteConnection.BackupDatabase](https://learn.microsoft.com/en-us/dotnet/standard/data/sqlite/backup). Con WAL activo puede haber transacciones confirmadas fuera del archivo principal. Nunca copiar solo el .db en uso. Un checkpoint por sí solo tampoco impide cambios posteriores.
 3. Con la copia cerrada, incluir las fotos de todas las revisiones recuperables y borradores, un manifiesto con secuencia e integridad de archivos y las claves protegidas según ARQ-04 cuando existan. Mantener el protector separado. Reanudar escrituras tras asegurar la copia coherente. Cifrar y transferir a almacenamiento independiente sin sustituir el último respaldo verificado.
-4. Restaurar en directorio aislado y vacío, sin reutilizar archivos -wal o -shm del servidor. Verificar integrity_check = ok, foreign_key_check sin filas, punteros, versiones, existencias, referencias y archivos. Verificar permisos e invalidar sesiones si se recuperó una base anterior. Registrar el tiempo de recuperación antes de aceptar la copia.
+4. Restaurar en directorio aislado y vacío, sin reutilizar archivos -wal o -shm del servidor. Verificar integrity_check = ok, foreign_key_check sin filas, punteros, versiones, existencias, referencias y archivos. Registrar el tiempo de recuperación antes de aceptar la copia.
+5. Mantener el acceso administrativo cerrado y detener los escritores. Validar también el anillo, inventario y protectores. Contrastar identidades, estado, permisos y autores con evidencia independiente posterior al respaldo. Si falta evidencia o hay discrepancias sin resolver, mantener el bloqueo.
+6. Sin servidor atendiendo solicitudes, conciliar los permisos autorizados, eliminar las sesiones y recuperaciones restauradas y renovar los sellos de todas las cuentas en una transacción. Verificar la confirmación, la integridad y las referencias históricas. Ante fallo, revertir y no reabrir. La consola del titular carece de una operación masiva.
+7. Una copia puede recuperar hashes de contraseñas ya sustituidas. Antes de reabrir, mantener inhabilitadas las cuentas dudosas y renovar credenciales afectadas mediante verificación independiente. Probar en aislamiento el rechazo de códigos, cookies y contraseñas antiguas, el login ordinario y los permisos efectivos. Documentar evidencia sin secretos y obtener aprobación del responsable. El ensayo sintético de G3 no habilita la reapertura operativa de S11.
 
 El [ensayo de T06-F](../Backend.Tests/Data/SqliteBackupTests.cs) desactiva el checkpoint automático en la conexión temporal y confirma una publicación con datos en WAL. Tras BackupDatabase se cierra el destino y se restaura solo la copia cerrada en otra carpeta. Se comprueban integridad, FK, historial de migraciones, secuencia, revisión, existencias, metadatos de foto y protección contra borrado. Quedan para S11 los archivos reales, claves, cifrado, permisos del volumen definitivo y tiempos de recuperación. [Guía de copia de SQLite](https://www.sqlite.org/backup.html).
 

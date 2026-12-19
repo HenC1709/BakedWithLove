@@ -69,6 +69,12 @@ public static class StorageReadiness
         }.ToString());
         connection.Open();
         using var snapshot = connection.BeginTransaction(deferred: true);
+        return HasRequiredSchema(connection, snapshot);
+    }
+
+    internal static bool HasRequiredSchema(SqliteConnection connection, SqliteTransaction snapshot)
+    {
+        var expected = Expected.Value;
         using var command = connection.CreateCommand();
         command.Transaction = snapshot;
         command.CommandText = "SELECT MigrationId FROM main.__EFMigrationsHistory ORDER BY MigrationId COLLATE BINARY";

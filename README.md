@@ -77,7 +77,9 @@ dotnet test Backend.Tests --configuration Release --no-build
 pwsh -NoProfile -File ./scripts/Test-ApiHealth.ps1
 ```
 
-Backend.Tests referencia y compila la API. xUnit ejecuta las reglas de negocio en memoria. El script de salud inicia su propio proceso en el puerto 5080, valida el estado HTTP y el JSON y lo detiene. Si el puerto está ocupado, añade `-Port 5081` al último comando.
+Backend.Tests referencia y compila la API. xUnit usa datos sintéticos, SQLite temporal, procesos locales y Kestrel HTTPS. La suite completa de T07 se ha verificado en Windows. El script de salud inicia su propio proceso en el puerto 5080, valida el estado HTTP y el JSON y lo detiene. Si el puerto está ocupado, añade `-Port 5081` al último comando.
+
+El arranque HTTP no migra la base ni da de alta administradores. La autenticación privada requiere HTTPS, la base migrada y el anillo de [Data Protection](docs/ARQUITECTURA.md). Consultar el [alta inicial](docs/ARQUITECTURA.md#alta-inicial-por-consola-privada--t07-g1) y la [recuperación local](docs/ARQUITECTURA.md#procedimiento-local-de-t07-g3) antes de cualquier intervención autorizada. La disponibilidad pública y las sondas no acreditan acceso administrativo.
 
 ## Estructura y herramientas
 
@@ -86,11 +88,11 @@ Backend.Tests referencia y compila la API. xUnit ejecuta las reglas de negocio e
 | [Frontend/src](Frontend/src/) | React 19, TypeScript, estilos CSS y componentes de Inicio. Vite sirve y compila la aplicación. |
 | [Frontend/tests](Frontend/tests/) | Pruebas unitarias en tests/unit con Vitest y recorridos de Playwright con Chromium. |
 | [Backend](Backend/) | Minimal API en C# con ASP.NET Core 10. |
-| [Backend.Tests](Backend.Tests/) | Pruebas xUnit de catálogo, revisiones, disponibilidad y calendario colombiano. |
+| [Backend.Tests](Backend.Tests/) | Pruebas xUnit de dominio, persistencia, migraciones, disponibilidad y seguridad administrativa. |
 | [scripts](scripts/) | Comprobación HTTP en PowerShell. |
 | [docs](docs/) | Decisiones, planificación y resultados por sprint. |
 
-El [flujo de GitHub Actions](.github/workflows/ci.yml) define trabajos separados para frontend y backend en PR hacia `main` y grupos de integración. El PR 1 pasó los dos trabajos. Queda pendiente verificar el bloqueo de integración ante fallos.
+El [flujo de GitHub Actions](.github/workflows/ci.yml) se ejecuta en PR hacia `main` y grupos de integración. Conserva frontend y Playwright, compilación Release de la API y health en Ubuntu. Añade `Backend.Tests (Windows)` para compilar y ejecutar xUnit con DPAPI y permisos de Windows. Pendientes la ejecución remota de S7 y la comprobación de los controles obligatorios de la rama.
 
 ## Documentación
 

@@ -17,6 +17,8 @@ public static class EditorialIdentity
     {
         services.AddScoped<EditorialSessionValidator>();
         services.AddSingleton<EditorialSecurityChanges>();
+        services.AddSingleton<AdministrativeRecovery>();
+        services.AddScoped<RecoveryTokenProvider>();
         services.AddScoped<EditorialLogin>();
         services.AddLogging(logging => logging.AddFilter("Microsoft.AspNetCore.Identity", LogLevel.Warning));
         services.AddSingleton<SyntheticPassword>();
@@ -31,6 +33,8 @@ public static class EditorialIdentity
             options.Lockout.AllowedForNewUsers = true;
             options.Lockout.MaxFailedAccessAttempts = 5;
             options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+            options.Tokens.PasswordResetTokenProvider = RecoveryTokenProvider.Name;
+            options.Tokens.ProviderMap[RecoveryTokenProvider.Name] = new TokenProviderDescriptor(typeof(RecoveryTokenProvider));
         })
             .AddEntityFrameworkStores<BakedWithLoveDbContext>()
             .AddSignInManager();

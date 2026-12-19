@@ -95,6 +95,8 @@ Validar antifalsificación en operaciones de escritura, incluido inicio y cierre
 
 ## ARQ-02 · Revocación de sesiones y permisos
 
+El logout de AUT-06 revoca únicamente la sesión actual, incluidas sus copias. La recuperación por consola de ARQ-05 revoca todas las sesiones del titular y exige un login ordinario. No hay ruta HTTP de alta, recuperación ni cierre global explícito. La comprobación de vida pública y la disponibilidad de almacenamiento son independientes del estado criptográfico privado.
+
 **Implementación en S7, comprobaciones de escritura en S8 y gestión de sesión en React en S9.** Al cambiar el estado de cuenta, conceder o retirar permisos o cambiar la contraseña, actualizar el sello de seguridad de Identity en la misma transacción. Validar cuenta habilitada, sello y permisos vigentes en cada petición privada con ticket, sin renovar su vencimiento. Una sesión obsoleta devuelve 401 unauthenticated y se elimina la cookie de autenticación. Una sesión vigente sin el permiso requerido devuelve 403 forbidden. Si SQLite impide comprobar la sesión, denegar con 503 authentication_unavailable sin eliminar la cookie. Verificar de nuevo la autorización dentro de la transacción de escritura antes de confirmar cambios.
 
 **Aceptación.** Abrir sesiones en teléfono y computador. Tras desactivar la cuenta, ambas reciben 401 en la siguiente petición privada. Tras retirar el permiso de publicar, las sesiones antiguas dejan de ser válidas y una sesión nueva sin ese permiso recibe 403 al publicar. Probar una escritura concurrente con la revocación. Ningún cambio puede confirmarse con permisos revocados previamente. La carta pública sigue accesible.

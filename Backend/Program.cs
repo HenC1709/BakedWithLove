@@ -1,6 +1,18 @@
 using BakedWithLove.Api.Data;
 using BakedWithLove.Api.Features.Authentication;
 
+if (args.Any(RecoveryConsole.IsCommand))
+{
+    Environment.ExitCode = await RecoveryConsole.RunAsync(args);
+    return;
+}
+
+if (args.Any(AdministratorProvisioning.IsCommand))
+{
+    Environment.ExitCode = await AdministratorProvisioning.RunAsync(args);
+    return;
+}
+
 var builder = WebApplication.CreateBuilder(args);
 var protection = ProtectionStorage.Resolve(builder.Configuration, builder.Environment);
 if (args.Contains("--provision-data-protection"))

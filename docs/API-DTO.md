@@ -45,6 +45,8 @@ Rechazar fechas imposibles, repetidas o contradictorias con 422 invalid_schedule
 
 ## Sesión y mutaciones
 
+En S7 se implementan las cuatro rutas de autenticación. La sesión expone únicamente `userId` y `permissions`. El identificador de sesión, el sello y los códigos de recuperación quedan fuera de los DTO HTTP. El alta y la recuperación se realizan por consola. Los contratos de escritura comercial siguientes corresponden a fases posteriores.
+
 Las rutas relativas se interpretan según [API-CONTRACTS](API-CONTRACTS.md). Las lecturas correctas devuelven 200. Los comandos devuelven 200 con resultado salvo creación (201) o ausencia de cuerpo (204).
 
 | Operación | Entrada y resultado |
