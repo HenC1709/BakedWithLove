@@ -472,3 +472,42 @@ AUT-06 implementada en el backend. [Flujo de sesión](ARQUITECTURA.md#aut-06--ci
 | SEG-38 y SEG-40 | Continúan pasando los límites de limpieza, conservación de filas vigentes y contención de E2.1. Quedan pendientes la carga real y la observación de acumulación en S11. |
 
 Las pruebas de [aislamiento](../Backend.Tests/Authentication/IndividualSessionTests.cs) y [persistencia](../Backend.Tests/Authentication/SessionPersistenceTests.cs) usan Kestrel, certificado temporal con confianza limitada al cliente de prueba y SQLite temporal. El reinicio se ensayó reconstruyendo el host. No se simuló un corte eléctrico. Playwright cubre la regresión pública. La integración del editor con navegador y teléfono sigue pendiente de S9 y S12.
+
+## T07-F1 · Política de contraseñas, bloqueo y uniformidad
+
+[Política y transacciones](ARQUITECTURA.md#t07-f1--contraseñas-e-intentos-fallidos). Se reutilizan AccessFailedCount, LockoutEnd, LockoutEnabled y ConcurrencyStamp. Sin migraciones ni dependencias nuevas. Las credenciales completas rechazadas reciben 401 unauthenticated. La falta de almacenamiento devuelve 503. El bloqueo no cambia el sello ni interrumpe sesiones ya válidas.
+
+### Validación local en Windows
+
+Copias temporales, SQLite físico, datos y certificados sintéticos. 434/434 pruebas aprobadas, con 273 xUnit (261 anteriores y doce nuevas), 41 Vitest y 120 Playwright Chromium. Compilación Release con advertencias como errores, formato de ambos proyectos, Test-ApiHealth, ESLint, TypeScript y Vite correctos.
+
+- [Política](../Backend.Tests/Authentication/EditorialIdentityTests.cs). Alta con 14, 15, 128 y 129 puntos de código, caracteres fuera del plano básico y espacios finales. Cambio de contraseña sin requisitos de composición. Se verificó que ni el recorte ni la ampliación producen una coincidencia.
+- [Bloqueo](../Backend.Tests/Authentication/LockoutTests.cs). Cuatro solicitudes simultáneas dejaron cuatro fallos. Otras tres concurrentes iniciaron un solo bloqueo, sin prolongación y con contador a cero. Se contrastó LockoutEnd con el reloj UTC más 15 minutos. El vencimiento se representó con una fecha pasada en la base temporal. No se esperaron 15 minutos reales. Una contraseña correcta ya verificada no obtuvo sesión cuando otro escritor confirmó antes el quinto fallo. Disparadores sintéticos abortaron el bloqueo y el alta de sesión tras reiniciar el contador. Ambos casos conservaron cuatro fallos, sin cookies, con 503 y salud pública en 200. El reintento explícito posterior funcionó.
+- [Reinicio y registros](../Backend.Tests/Authentication/LockoutRestartTests.cs). Tres procesos independientes de la API compartieron el almacenamiento temporal. El primero dejó cuatro fallos, el segundo aplicó el bloqueo al quinto y el tercero rechazó la contraseña correcta sin prolongarlo. Se inspeccionaron stdout y stderr en busca de valores sintéticos de usuario, contraseña, hash, sello, cookies y tokens sin coincidencias. La primera preparación falló al reexportar un certificado no exportable en Windows. Se corrigió guardando el PFX temporal al crearlo. Se mantuvo la validación TLS sin cambiar la confianza del sistema.
+
+### SEG-15 · Medición de rechazo por HTTPS
+
+[Ensayo local](../Backend.Tests/Authentication/CredentialUniformityTests.cs) con orden rotatorio, una ronda de calentamiento y 20 observaciones por caso. Se reinició el contador de la cuenta activa cada cuatro rondas solo en la base de prueba para medir siempre la contraseña incorrecta sin llegar al bloqueo. Coincidieron estado, cuerpo y cabeceras salvo la fecha HTTP, excluida de la comparación. Sin Set-Cookie ni Retry-After.
+
+| Caso | p50 (ms) | p95 (ms) |
+|---|---:|---:|
+| Inexistente | 207,69 | 212,51 |
+| Inactiva | 206,06 | 216,31 |
+| Bloqueada | 204,18 | 213,71 |
+| Contraseña incorrecta | 206,48 | 214,31 |
+
+La espera mínima elegida de 200 ms amortigua diferencias en condiciones locales. No garantiza tiempos constantes ni cubre saturación o contención prolongada. Repetir con carga representativa y el alojamiento definitivo. Linux y CI remota pendientes.
+
+### Seguimiento de riesgos
+
+| Riesgo | Prioridad | Estado |
+|---|---|---|
+| SEG-07 · Abuso de autenticación | Alta | Abierto. Bloqueo por cuenta verificado. Falta limitar solicitudes en F2. |
+| SEG-15 · Enumeración | Alta | Mitigación HTTP y temporal verificada localmente. Mantener seguimiento abierto hasta comprobar el entorno operativo y registros externos. |
+| SEG-42 · Pérdida de incrementos concurrentes | Alta | Mitigado localmente mediante relectura bajo transacción de escritura y rollback. No repetir commits de resultado incierto. |
+| SEG-43 · Suplantación de IP | Alta | Pendiente de F2 y comprobación del proxy real en S11. |
+| SEG-44 · Agotamiento de CPU o memoria | Alta | La verificación sintética consume recursos también para usuarios inexistentes. F2 deberá acotar la carga. |
+| SEG-45 · Bloqueos reiterados deliberados | Alta | Un intento durante el bloqueo no lo extiende. Un nuevo ciclo después del vencimiento sigue siendo posible. Pendientes F2 y recuperación operativa ARQ-05. |
+| SEG-46 · Reinicio o multiplicación de cuotas por proceso | Media | Pendiente de F2. El contador por cuenta de Identity sí persiste. |
+
+F2 y T07-G sin iniciar.

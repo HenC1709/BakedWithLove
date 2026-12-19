@@ -28,7 +28,7 @@ public sealed partial class DataProtectionTests
     private static AuthenticationTicket ReadTicket(WebApplication app, CookieContainer jar) =>
         TicketOptions(app).TicketDataFormat.Unprotect(jar.GetCookies(new Uri(app.Urls.Single()))[AuthCookie]!.Value)!;
 
-    private static X509Certificate2 LoopbackCertificate()
+    private static X509Certificate2 LoopbackCertificate(string? temporaryPath = null)
     {
         using var rsa = RSA.Create(2048);
         var request = new CertificateRequest("CN=localhost", rsa, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
@@ -38,10 +38,16 @@ public sealed partial class DataProtectionTests
         request.CertificateExtensions.Add(new X509BasicConstraintsExtension(false, false, 0, true));
         request.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension([new Oid("1.3.6.1.5.5.7.3.1")], true));
         using var temporary = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddMinutes(-1), DateTimeOffset.UtcNow.AddHours(1));
-        return X509CertificateLoader.LoadPkcs12(temporary.Export(X509ContentType.Pkcs12), null);
+        var pfx = temporary.Export(X509ContentType.Pkcs12);
+        if (temporaryPath != null)
+            File.WriteAllBytes(temporaryPath, pfx);
+        return X509CertificateLoader.LoadPkcs12(pfx, null);
     }
 
-    private static HttpClient HttpsClient(WebApplication app, X509Certificate2 certificate, CookieContainer cookies)
+    private static HttpClient HttpsClient(WebApplication app, X509Certificate2 certificate, CookieContainer cookies) =>
+        HttpsClient(new Uri(app.Urls.Single()), certificate, cookies);
+
+    private static HttpClient HttpsClient(Uri origin, X509Certificate2 certificate, CookieContainer cookies)
     {
         var policy = new X509ChainPolicy
         {
@@ -55,7 +61,7 @@ public sealed partial class DataProtectionTests
             CookieContainer = cookies,
             SslOptions = new SslClientAuthenticationOptions { CertificateChainPolicy = policy }
         })
-        { BaseAddress = new Uri(app.Urls.Single()) };
+        { BaseAddress = origin };
     }
 
     private async Task<WebApplication> StartAuthentication(X509Certificate2 certificate, bool initialize = true,

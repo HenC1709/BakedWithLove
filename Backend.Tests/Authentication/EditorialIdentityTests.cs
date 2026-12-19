@@ -28,6 +28,49 @@ public sealed class EditorialIdentityTests : IDisposable
         db = scope.ServiceProvider.GetRequiredService<BakedWithLoveDbContext>();
     }
 
+    [Theory]
+    [InlineData(14, false)]
+    [InlineData(15, true)]
+    [InlineData(128, true)]
+    [InlineData(129, false)]
+    public async Task PasswordPolicyCountsUnicodeScalarsAndPreservesSpaces(int length, bool accepted)
+    {
+        await db.Database.MigrateAsync();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var password = string.Concat(Enumerable.Repeat("🍞", length - 2)) + "  ";
+        var user = new ApplicationUser { UserName = "boundary" };
+        var result = await users.CreateAsync(user, password);
+        Assert.Equal(accepted, result.Succeeded);
+        if (accepted)
+        {
+            Assert.True(user.LockoutEnabled);
+            Assert.True(await users.CheckPasswordAsync(user, password));
+            Assert.False(await users.CheckPasswordAsync(user, password.TrimEnd()));
+            Assert.False(await users.CheckPasswordAsync(user, password + "x"));
+        }
+        else
+        {
+            Assert.Equal("password_length", Assert.Single(result.Errors).Code);
+            Assert.Empty(db.Users);
+        }
+    }
+
+    [Fact]
+    public async Task PasswordPolicyAppliesToChangesWithoutCompositionRules()
+    {
+        await db.Database.MigrateAsync();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var user = new ApplicationUser { UserName = "changes" };
+        var original = new string('a', 15);
+        Assert.True((await users.CreateAsync(user, original)).Succeeded);
+        foreach (var length in new[] { 14, 129 })
+            Assert.False((await users.ChangePasswordAsync(user, original, new string('b', length))).Succeeded);
+        var changed = new string('ç', 128);
+        Assert.True((await users.ChangePasswordAsync(user, original, changed)).Succeeded);
+        Assert.True(await users.CheckPasswordAsync(user, changed));
+        Assert.False(await users.CheckPasswordAsync(user, changed + "x"));
+    }
+
     [Fact]
     public void IdentityUsesClaimsWithoutRolesOrImplicitActivation()
     {

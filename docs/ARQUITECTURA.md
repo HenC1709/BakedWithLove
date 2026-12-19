@@ -133,6 +133,16 @@ La caché nativa puede seguir usando un anillo anterior durante su actualizació
 
 **Límite de confianza.** Dos rutas separadas pueden compartir volumen, permisos y administrador. Una identidad capaz de reemplazar también el inventario puede suplantar el conjunto. Si ambos indicadores son inaccesibles y los archivos originales reaparecen tras reiniciar, el inventario por sí solo no prueba que existió el incidente. S11 debe verificar una autoridad independiente con control de versiones, protección contra retrocesos y un bloqueo externo al proceso antes de habilitar la recuperación operativa.
 
+### T07-F1 · Contraseñas e intentos fallidos
+
+[EditorialPassword](../Backend/Features/Authentication/EditorialPassword.cs) valida de 15 a 128 puntos de código Unicode, admite espacios y repeticiones y conserva el texto sin recortar ni truncar. Las nuevas cuentas se crean con bloqueo habilitado. Una cuenta administrativa con LockoutEnabled desactivado no puede iniciar sesión. Comprobar este atributo al aprovisionar y recuperar cuentas.
+
+[EditorialLogin](../Backend/Features/Authentication/EditorialLogin.cs) usa el verificador de Identity antes de tomar el bloqueo de escritura. Si no corresponde verificar el hash real usa un hash sintético en memoria con las mismas opciones. El rechazo intenta completar al menos 200 ms desde el inicio de la comprobación, con espera asíncrona fuera de la transacción. Es una mitigación local de diferencias de coste. El tiempo total depende también de CPU, colas, almacenamiento y transporte.
+
+Tras un fallo se inicia una transacción de escritura SQLite y se recarga la cuenta. Si cambió la identidad, el sello o la elegibilidad, se descarta el resultado anterior. AccessFailedAsync cuenta fallos consecutivos sin ventana temporal. El quinto establece un bloqueo de 15 minutos y reinicia el contador. Los rechazos durante el bloqueo no lo prolongan. Al expirar comienza otro ciclo. En el acceso correcto se comprueba de nuevo el bloqueo y se confirma el reinicio del contador en la misma transacción que el alta de sesión. El bloqueo por intentos no modifica el SecurityStamp.
+
+El proveedor reintenta contención BUSY/LOCKED dentro del límite SQLite existente de cinco segundos por comando. No se repite un incremento ni se reenvía una operación de resultado incierto tras un fallo de commit. Los errores de persistencia se traducen a indisponibilidad. La limitación de solicitudes y la confianza en proxies corresponden a F2.
+
 ### ARQ-05 · Recuperación del acceso administrativo
 
 **Implementación en S7 y simulacro en S11 antes del acceso de S12.** Para un único administrador se adopta recuperación asistida, sin registro público ni nuevo endpoint. Al dar de alta a Daniel, acordar con el titular dos vías independientes de verificación y un responsable operativo autorizado. No usar los datos provisionales de la demo.

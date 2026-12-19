@@ -17,8 +17,11 @@ public sealed partial class DataProtectionTests : IDisposable
     private readonly string root;
     private readonly string pem;
 
-    public DataProtectionTests()
+    private readonly Xunit.Abstractions.ITestOutputHelper output;
+
+    public DataProtectionTests(Xunit.Abstractions.ITestOutputHelper output)
     {
+        this.output = output;
         host = WebApplication.CreateBuilder(new WebApplicationOptions
         {
             EnvironmentName = "Testing",

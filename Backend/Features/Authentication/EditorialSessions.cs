@@ -9,7 +9,7 @@ namespace BakedWithLove.Api.Features.Authentication;
 
 internal sealed class InvalidEditorialIdentityException : Exception;
 
-internal sealed class EditorialSessions(BakedWithLoveDbContext db, EditorialSessionValidator validator)
+internal sealed class EditorialSessions(BakedWithLoveDbContext db, EditorialSessionValidator validator, EditorialLogin login)
 {
     internal const string SessionClaim = "bwl:session";
 
@@ -29,12 +29,14 @@ internal sealed class EditorialSessions(BakedWithLoveDbContext db, EditorialSess
         await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
         if (!await validator.CanStartAsync(principal, cancellation))
             throw new InvalidEditorialIdentityException();
+        var userId = principal.FindFirstValue(ClaimTypes.NameIdentifier)!;
+        await login.ResetForSessionAsync(userId, cancellation);
 
         var issued = context.Options.TimeProvider!.GetUtcNow().ToUnixTimeSeconds();
         var session = new AdministrativeSession
         {
             Id = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32)),
-            UserId = principal.FindFirstValue(ClaimTypes.NameIdentifier)!,
+            UserId = userId,
             CreatedAtUtc = issued,
             ExpiresAtUtc = issued + (long)context.Options.ExpireTimeSpan.TotalSeconds
         };

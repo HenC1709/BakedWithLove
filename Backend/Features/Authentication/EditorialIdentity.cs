@@ -1,5 +1,6 @@
 using BakedWithLove.Api.Data;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace BakedWithLove.Api.Features.Authentication;
 
@@ -16,9 +17,24 @@ public static class EditorialIdentity
     {
         services.AddScoped<EditorialSessionValidator>();
         services.AddSingleton<EditorialSecurityChanges>();
-        services.AddIdentityCore<ApplicationUser>()
+        services.AddScoped<EditorialLogin>();
+        services.AddLogging(logging => logging.AddFilter("Microsoft.AspNetCore.Identity", LogLevel.Warning));
+        services.AddSingleton<SyntheticPassword>();
+        services.AddIdentityCore<ApplicationUser>(options =>
+        {
+            options.Password.RequiredLength = EditorialPassword.Minimum;
+            options.Password.RequireDigit = false;
+            options.Password.RequireLowercase = false;
+            options.Password.RequireUppercase = false;
+            options.Password.RequireNonAlphanumeric = false;
+            options.Password.RequiredUniqueChars = 0;
+            options.Lockout.AllowedForNewUsers = true;
+            options.Lockout.MaxFailedAccessAttempts = 5;
+            options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+        })
             .AddEntityFrameworkStores<BakedWithLoveDbContext>()
             .AddSignInManager();
+        services.Replace(ServiceDescriptor.Scoped<IPasswordValidator<ApplicationUser>, EditorialPassword>());
 
         var policies = services.AddAuthorizationBuilder();
         foreach (var permission in new[] { Edit, Publish, Availability })

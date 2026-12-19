@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Security.Claims;
 using System.Text.Json;
 using BakedWithLove.Api.Data;
@@ -30,7 +31,7 @@ internal static class AuthenticationEndpoints
     }
 
     private static async Task<IResult> Login(HttpContext context, SignInManager<ApplicationUser> signIn,
-        IOptions<AntiforgeryOptions> options, IConfiguration configuration)
+        IOptions<AntiforgeryOptions> options, IConfiguration configuration, EditorialLogin login)
     {
         if (!context.Request.HasJsonContentType())
             return Error(400, "invalid_request");
@@ -51,15 +52,12 @@ internal static class AuthenticationEndpoints
         if (!File.Exists(SqliteStorage.ResolvePath(configuration["Storage:DatabasePath"])))
             return Error(503, "authentication_unavailable");
 
+        var started = Stopwatch.GetTimestamp();
         try
         {
-            var user = await signIn.UserManager.FindByNameAsync(credentials.UserName);
-            if (user is not { IsActive: true, TwoFactorEnabled: false })
-                return Error(401, "unauthenticated");
-
-            var result = await signIn.CheckPasswordSignInAsync(user, credentials.Password, lockoutOnFailure: false);
-            if (!result.Succeeded)
-                return Error(401, "unauthenticated");
+            var user = await login.VerifyAsync(credentials.UserName, credentials.Password, context.RequestAborted);
+            if (user == null)
+                return await RejectedAsync(started, context.RequestAborted);
 
             var principal = await signIn.CreateUserPrincipalAsync(user);
             await context.SignInAsync(IdentityConstants.ApplicationScheme, principal,
@@ -69,12 +67,21 @@ internal static class AuthenticationEndpoints
         }
         catch (InvalidEditorialIdentityException)
         {
-            return Error(401, "unauthenticated");
+            return await RejectedAsync(started, context.RequestAborted);
         }
         catch (Exception error) when (error is SqliteException or DbUpdateException)
         {
             return Error(503, "authentication_unavailable");
         }
+    }
+
+    private static async Task<IResult> RejectedAsync(long started, CancellationToken cancellation)
+    {
+        // Amortiguar el coste adicional de persistir un fallo sin retener la transacción.
+        var remaining = TimeSpan.FromMilliseconds(200) - Stopwatch.GetElapsedTime(started);
+        if (remaining > TimeSpan.Zero)
+            await Task.Delay(remaining, cancellation);
+        return Error(401, "unauthenticated");
     }
 
     private static IResult CurrentSession(ClaimsPrincipal principal)

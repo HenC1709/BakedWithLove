@@ -96,7 +96,8 @@ public sealed partial class DataProtectionTests
         Blocked(storage);
     }
 
-    private async Task RunApi(ProtectionStorage storage, Func<Process, CancellationToken, Task> check)
+    private async Task RunApi(ProtectionStorage storage, Func<Process, CancellationToken, Task> check,
+        string? tlsPath = null)
     {
         var options = new ProcessStartInfo("dotnet")
         {
@@ -108,13 +109,19 @@ public sealed partial class DataProtectionTests
         };
         options.ArgumentList.Add(typeof(ProtectionStorage).Assembly.Location);
         options.ArgumentList.Add("--urls");
-        options.ArgumentList.Add("http://127.0.0.1:0");
+        options.ArgumentList.Add(tlsPath == null ? "http://127.0.0.1:0" : "https://127.0.0.1:0");
         options.Environment["DOTNET_ENVIRONMENT"] = "Testing";
         options.Environment["ASPNETCORE_ENVIRONMENT"] = "Testing";
         options.Environment["DataProtection__KeysPath"] = root;
         options.Environment["DataProtection__TrustPath"] = storage.TrustPath;
         options.Environment["DataProtection__CertificatePath"] = storage.CertificatePath;
         options.Environment["Storage__DatabasePath"] = Path.Combine(temp.FullName, "unused.db");
+        if (tlsPath != null)
+        {
+            options.Environment["Kestrel__Certificates__Default__Path"] = tlsPath;
+            options.Environment["Storage__DatabasePath"] = Path.Combine(temp.FullName, "synthetic.db");
+            options.Environment["Logging__LogLevel__Microsoft.Hosting.Lifetime"] = "Information";
+        }
         using var process = Process.Start(options)!;
         using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(25));
         try
