@@ -85,7 +85,7 @@ Ocho tareas completadas localmente. Ver [cierre y comprobaciones](SPRINT-05.md).
 
 ## Sprint 6 · HITO · Demo visual funcional
 
-Cierre local de las ocho tareas. Consultar el [guion de demostración](DEMO-VISUAL.md) y los [resultados y límites](SPRINT-06.md). Pendientes la presentación a Daniel y la validación remota del PR.
+Ocho tareas completadas. Daniel aprobó la demostración por PDF y la CI del PR pasó tras la corrección de CLS. Consultar el [guion de demostración](DEMO-VISUAL.md) y los [resultados y límites](SPRINT-06.md).
 
 1. Registrar la [auditoría y línea base](SPRINT-06.md) y priorizar la [deuda técnica](DEUDA-TECNICA.md).
 2. Automatizar las reglas de horario, excepciones, visibilidad y selección manual en CI.
@@ -98,8 +98,10 @@ Cierre local de las ocho tareas. Consultar el [guion de demostración](DEMO-VISU
 
 ## Sprint 7 · Datos y acceso editorial
 
+Inicio autorizado el 14 de diciembre de 2026. [Inventario, criterios y avance](SPRINT-07.md).
+
 1. Inventariar datos aprobados y verificar precios finales en COP con impuestos incluidos.
-2. Validar los [contratos preliminares](API-CONTRACTS.md) de producto, galería y contenido editorial contra el [modelo de datos](MODELO-DATOS.md).
+2. Validar los [contratos](API-CONTRACTS.md) de producto, galería y contenido editorial contra el [modelo de datos](MODELO-DATOS.md).
 3. Modelar productos y franjas con relación de muchos a muchos.
 4. Separar disponibilidad, borradores y versiones publicadas.
 5. Modelar horarios habituales y excepciones por fecha.

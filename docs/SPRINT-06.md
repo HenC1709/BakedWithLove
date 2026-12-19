@@ -1,6 +1,6 @@
 # Sprint 6 · Demostración visual
 
-Cierre local del 13 de diciembre de 2026. Ocho tareas del [roadmap](ROADMAP.md) completadas. La presentación a Daniel queda pendiente.
+Cierre del 13 de diciembre de 2026. Ocho tareas del [roadmap](ROADMAP.md) completadas. Daniel Martínez revisó las ocho páginas del PDF y dio conformidad al diseño y autorización comercial para S7. La aceptación final del software y la publicación comercial quedan pendientes. Ver [inventario y prioridades](SPRINT-07.md).
 
 | Tarea | Objetivo, alcance y dependencias | Criterios |
 |---|---|---|
@@ -150,9 +150,9 @@ Con la compilación de T5 y los límites de T6, recorrer los cinco destinos y lo
 
 Tras T7, reproducir las comprobaciones locales, contrastarlas con el [flujo de CI](../.github/workflows/ci.yml) y asignar los pendientes. Pasaron ESLint, 38 pruebas Vitest, TypeScript, Vite y 120 pruebas Playwright, incluidas las cuatro de T7. Compilación Release de .NET sin errores ni advertencias y GET /api/health con HTTP 200 y status ok. Se reutilizaron dependencias instaladas. Node avisó de la prioridad de FORCE_COLOR sobre NO_COLOR.
 
-GitHub no devolvió ejecuciones de pull_request para f15f315 al consultar la rama. Los cambios locales aún no están cubiertos por CI remota. Queda comprobar el resultado del PR y el bloqueo de integración ante fallos. Ver [deuda técnica](DEUDA-TECNICA.md).
+El [PR 5](https://github.com/HenC1709/BakedWithLove/pull/5) se integró tras corregir [INC-S6-001](INC-S6-001.md). La CI de 7916858 pasó con 41 pruebas unitarias y 120 de Chromium. Sigue pendiente comprobar el bloqueo de integración ante fallos. Ver [deuda técnica](DEUDA-TECNICA.md).
 
-- S7 requiere autorización independiente. Confirmar datos, almacenamiento, acceso y recuperación con el titular.
+- S7 autorizado. Confirmar datos, almacenamiento, acceso y recuperación con el titular.
 - S8 debe probar publicación atómica, concurrencia y retención con SQLite.
 - S9 debe resolver la actualización de existencias y las sesiones revocadas en el editor.
 - S10 debe validar el coste de la edición institucional antes de implementarla y comprobar las cargas de fotos.

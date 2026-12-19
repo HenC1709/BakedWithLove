@@ -30,7 +30,38 @@ Abrir [Inicio](http://127.0.0.1:5173/). Comparar [salud directa](http://127.0.0.
 
 ## Transición aprobada a la API comercial · S6 T6
 
-La revisión técnica aprobó el monolito modular en .NET 10 Minimal API, REST/JSON, EF Core 10, SQLite, ASP.NET Core Identity, xUnit y WebApplicationFactory. La demo continúa con datos locales. Crear el proyecto de pruebas cuando se autorice S7. Ver [modelo de datos](MODELO-DATOS.md), [contratos HTTP](API-CONTRACTS.md) y [requisitos de Daniel](GESTION-CARTA.md). No se han instalado paquetes de backend ni elegido alojamiento.
+La revisión técnica aprobó el monolito modular en .NET 10 Minimal API, REST/JSON, EF Core 10, SQLite, ASP.NET Core Identity, xUnit y WebApplicationFactory. La demo continúa con datos locales. Ver [modelo de datos](MODELO-DATOS.md), [contratos HTTP](API-CONTRACTS.md) y [requisitos de Daniel](GESTION-CARTA.md). No se ha elegido alojamiento.
+
+En S7 T03–T05, [Features](../Backend/Features/) contiene el dominio en memoria. Catalog conserva la identidad comercial mediante ProductId. Publishing prepara revisiones sin aplicar escrituras. Availability controla el estado operativo por producto. Scheduling resuelve la hora de Bogotá con TimeProvider. [Backend.Tests](../Backend.Tests/) cubre dominio y persistencia. T06-E verifica vida y disponibilidad con Kestrel local. T07-A incorpora el modelo de Identity. WebApplicationFactory queda para T08.
+
+[EditorialIdentity](../Backend/Features/Authentication/EditorialIdentity.cs) registra AddIdentityCore y el almacén EF en el contexto existente. El único paquete directo nuevo es Microsoft.AspNetCore.Identity.EntityFrameworkCore 10.0.16, de la misma versión que el proveedor. Se adoptó el [modelo de usuarios sin roles](https://learn.microsoft.com/en-us/aspnet/core/security/authentication/customize-identity-model?view=aspnetcore-10.0) porque el MVP asigna tres permisos individuales. Cada [política](https://learn.microsoft.com/en-us/aspnet/core/security/authorization/claims?view=aspnetcore-10.0) exige autenticación y un claim bwl:permission con el valor exacto edit, publish o availability. Ninguno implica los demás.
+
+Las políticas evalúan una identidad ya autenticada. T07-D1 registra SignInManager y el esquema Identity.Application. D2 comprueba IsActive al iniciar sesión. En T07-E1, [EditorialSessionValidator](../Backend/Features/Authentication/EditorialSessionValidator.cs) contrasta la cuenta activa, SecurityStamp y el conjunto de permisos en una consulta sin seguimiento al emitir el ticket y al validarlo en cada petición privada. El ticket conserva su vencimiento original. El registro de servicios no aprovisiona usuarios.
+
+ARQ-02 exige canalizar los cambios de estado, contraseña y permisos por [EditorialSecurityChanges](../Backend/Features/Authentication/EditorialSecurityChanges.cs). Cada operación usa su propio contexto y transacción SQLite para guardar el cambio junto al nuevo sello de Identity. Modificar directamente las tablas o los claims puede eludir la rotación. En S8, cada escritura comercial deberá comprobar de nuevo la vigencia y el permiso dentro de la misma transacción de escritura que protege la operación.
+
+### T07-D1 · Cookies y antifalsificación
+
+[EditorialAuthentication](../Backend/Features/Authentication/EditorialAuthentication.cs) usa el proveedor de T07-C para ambas cookies. La variable opcional `Authentication__LifetimeHours` admite horas enteras positivas dentro del intervalo representable. Al omitirla se aplican ocho horas. La emisión fija el vencimiento absoluto, desactiva persistencia y renovación incluso si el llamador solicita otra duración. La configuración inválida mantiene cerrado el acceso privado.
+
+[EditorialAccess](../Backend/Features/Authentication/EditorialAccess.cs) ordena explícitamente el enrutamiento, la comprobación de disponibilidad y HTTPS, la autenticación, la validación de IAntiforgery y la autorización. Este orden evita que Minimal API inserte automáticamente la autenticación antes de la comprobación. Las rutas privadas se agrupan bajo `/api/auth` y `/api/admin`. GET, HEAD y OPTIONS deben permanecer sin efectos de escritura. Las demás solicitudes requieren la cabecera y la cookie incluso si se permite acceso anónimo. Las rutas públicas ignoran la cookie administrativa. Ver el [contrato HTTP](API-CONTRACTS.md#sesión-privada-y-permisos).
+
+#### T07-D2 · HTTPS local y flujo de autenticación
+
+El arranque sin parámetros conserva Vite en 127.0.0.1:5173 y la API HTTP en 127.0.0.1:5080 para la demo pública. El modo [dev.ps1 -TlsDirectory](../dev.ps1) usa exclusivamente HTTPS en 5443 y 5444. [Vite](../Frontend/vite.config.ts) hace de proxy local. Así se evita instalar un segundo proxy y se conserva un único origen del navegador.
+
+1. Preparar un perfil de navegador aislado y material TLS temporal autorizado, separado de los protectores de Data Protection. El certificado debe incluir 127.0.0.1 como IP en el SAN. Restringir la lectura de la clave privada a la cuenta de desarrollo. Para generar certificados persistentes o cambiar la confianza de Windows se necesita autorización específica.
+2. Seleccionar Development o Testing y configurar Storage__DatabasePath, DataProtection__KeysPath y DataProtection__TrustPath para ese entorno. En modo TLS, si no se ha indicado entorno, el script selecciona Development. Solo el proceso de Vite recibe NODE_EXTRA_CA_CERTS para validar el servidor local. El navegador abre https://127.0.0.1:5443/ y usa rutas relativas. El proxy HTTPS admite las cuatro rutas de autenticación y /api/health. Excluye /api/ready y retira las cookies de las solicitudes de recursos que no son de la API.
+3. Solicitar el token anónimo y enviar su valor en X-CSRF-TOKEN al iniciar sesión. El [backend](../Backend/Features/Authentication/AuthenticationEndpoints.cs) comprueba las credenciales con Identity, emite la cookie de sesión y elimina la cookie antifalsificación anterior. Repetir GET antiforgery con la nueva identidad antes de escribir. Al cerrar sesión el servidor elimina ambas cookies. Solicitar otro token anónimo antes del siguiente acceso.
+4. Comprobar que el navegador rechaza una autoridad desconocida sin omitir errores TLS. En el perfil autorizado verificar los atributos, el almacenamiento, el envío de cookies y el rechazo de tokens anteriores. No imprimir credenciales, cookies ni tokens. Las capacidades devueltas por session proceden del ticket validado.
+
+### AUT-06 · Cierre individual aprobado
+
+Cada inicio tiene su propia sesión. El cierre revoca únicamente esa sesión y sus copias, conservando las demás sesiones del titular y las de otras cuentas. Los cambios de seguridad mantienen la invalidación por SecurityStamp de E1. El cierre explícito de todas las sesiones queda fuera del MVP.
+
+E2.1 aporta [almacenamiento y limpieza](MODELO-DATOS.md#sesiones-administrativas-t07-e21). En E2.2, [EditorialSessions](../Backend/Features/Authentication/EditorialSessions.cs) comprueba la cuenta dentro de la transacción de escritura y confirma el alta en OnSigningIn antes de adjuntar bwl:session al ticket. El vencimiento se calcula una vez en segundos UTC. El validador contrasta en la consulta de E1 el titular, la vigencia y la ausencia de revocación. Rechaza los tickets sin identificador único. [SessionAntiforgery](../Backend/Features/Authentication/SessionAntiforgery.cs) vincula el token autenticado al mismo identificador dentro de los datos protegidos. El identificador no se incluye en la respuesta JSON.
+
+El cierre revalida dentro de la transacción, exige una única actualización condicional y confirma antes de eliminar cookies. SQLite y la entrega HTTP son operaciones separadas. Si falla la entrega tras confirmar el alta, la fila sin ticket entregado queda sujeta a vencimiento y limpieza. Si falla tras confirmar el cierre, el ticket queda revocado igualmente. En S8, revalidar también la sesión dentro de cada transacción de escritura comercial.
 
 | Límite | Responsabilidad prevista |
 |---|---|
@@ -54,18 +85,123 @@ Permitir rotación normal y conservar claves y protectores anteriores mientras d
 
 Referencia de [configuración de Data Protection](https://learn.microsoft.com/en-us/aspnet/core/security/data-protection/configuration/overview?view=aspnetcore-10.0).
 
+#### T07-C1 · Primera instalación y arranque
+
+El operador prepara una raíz absoluta y privada en un volumen persistente, fuera del repositorio, la publicación y la raíz web. `DataProtection__KeysPath` indica esa raíz. Dentro prepara `<entorno>/Keys` vacío. El entorno admite Development, Testing, Staging o Production. [ProtectionStorage](../Backend/Features/Authentication/ProtectionStorage.cs) deriva el nombre `BakedWithLove.<entorno>` y rechaza rutas relativas, segmentos de ascenso y enlaces en la ruta. El operador debe impedir que otras identidades sustituyan los directorios o sus padres. Reservar escritura al servicio y lectura del anillo al respaldo autorizado.
+
+Desde C3 también se requiere `DataProtection__TrustPath`. Preparar un directorio privado absoluto, externo al repositorio y al despliegue, sin solapamiento con la raíz de claves. En Linux usar 0700. Separar su custodia de la del anillo y de los certificados. Una configuración sin este directorio mantiene deshabilitada la protección privada. No hay adopción automática de anillos anteriores a C3.
+
+- En Windows, ejecutar la instalación y el servicio con la misma cuenta y perfil. Usar permisos NTFS restringidos y dejar sin definir `DataProtection__CertificatePath`. DPAPI protege las claves para el usuario actual. Copiar el anillo por sí solo no permite trasladarlo a otra máquina.
+- En Linux, preparar la raíz, el directorio del entorno y Keys con permisos 0700. `DataProtection__CertificatePath` apunta a un archivo PEM externo al almacén, con certificado RSA vigente de al menos 2048 bits y su clave privada, montado como secreto de solo lectura para el servicio (0400). Mantener el PEM separado de las copias. Comprobar propietario, ACL y permisos efectivos en el alojamiento. El proceso solo recibe rutas. Nunca incluir el contenido del PEM en configuración, argumentos, registros o instrucciones de soporte.
+
+Solo para una primera instalación autorizada, el operador verifica la identidad del servicio, el entorno y el destino. Ejecuta la API con el único argumento `--provision-data-protection` en una consola interactiva y confirma el nombre exacto de la aplicación. El proceso termina sin servir HTTP. [EditorialDataProtection](../Backend/Features/Authentication/EditorialDataProtection.cs) reserva `<entorno>/initial-key` mediante creación exclusiva, genera una clave con el framework y comprueba su lectura antes de completar el registro con aplicación, identificador del protector e identificador de la primera clave. Un fallo puede dejar un registro incompleto. Conservar la evidencia y revisar la instalación antes de intervenir.
+
+En el arranque habitual, [ProtectedKeyRepository](../Backend/Features/Authentication/ProtectedKeyRepository.cs) comprueba el registro y la clave inicial al acceder al repositorio XML nativo. Rechaza escrituras de claves sin la envoltura cifrada esperada. Ante pérdida del registro, del anillo o de ambos, recuperar el conjunto desde una copia verificada. No repetir el aprovisionamiento como procedimiento de recuperación. El registro no sustituye los permisos ni constituye una prueba de integridad frente a un atacante con escritura.
+
+Conservar el registro junto al anillo para el ensayo de S11. C1 vincula el registro al SID de Windows o a la huella del certificado inicial. C3 permite reconocer este certificado entre los históricos.
+
+#### T07-C2 · Disponibilidad criptográfica privada
+
+[KeyRingAvailability](../Backend/Features/Authentication/KeyRingAvailability.cs) comprueba el almacén al iniciar el servicio y cada cinco segundos, incluso sin tráfico. [KeyRingInspection](../Backend/Features/Authentication/KeyRingInspection.cs) lee el registro y los XML, compara sus huellas SHA-256 con la última comprobación correcta y verifica las claves con un gestor nuevo sin generación automática. Si existe una ruta de certificado, vuelve a cargarlo. También escribe y lee un byte en un archivo exclusivo que se elimina al cerrar.
+
+El intervalo concentra el coste de lectura y descifrado en una sola comprobación periódica por proceso. [El proveedor privado](../Backend/Features/Authentication/GuardedProtectionProvider.cs) consulta el estado en memoria antes y después de proteger o descifrar, también para propósitos anidados. Solo acepta Available. Las escrituras de claves pasan por una comprobación adicional antes y después de persistir. La integración HTTP privada sigue pendiente.
+
+Un fallo puede pasar inadvertido hasta la siguiente inspección más su duración. Si la comprobación se retrasa o se atasca, el último resultado válido caduca a los diez segundos desde que empezó la inspección satisfactoria. La aplicación mide ese plazo con un reloj monotónico. Un cambio que se revierta entre dos lecturas puede pasar inadvertido. El plazo limita el uso del estado anterior, no garantiza una alerta en diez segundos.
+
+| Estado | Comportamiento |
+|---|---|
+| Unknown | Denegar hasta completar la primera comprobación. |
+| Available | Permitir mientras el resultado siga vigente. |
+| Unavailable | Denegar ante errores de acceso o E/S transitorios. Reabrir solo tras comprobar el mismo conjunto íntegro y recuperar escritura. Si al arrancar no se pudo resolver la configuración, corregirla y reiniciar. |
+| Blocked | Denegar ante pérdida, corrupción o cambio inesperado. La reaparición de los archivos no levanta el bloqueo. |
+
+Cuando detecta una pérdida o sustitución, el monitor intenta crear `<aplicación>.blocked` en la raíz de confianza y `protection.blocked` junto a `initial-key`. Cualquiera de los dos impide utilizar o aprovisionar el anillo tras reiniciar. Si fallan ambas escrituras, el bloqueo queda en memoria y el monitor emite una alerta. Mantener el editor cerrado y evitar el reinicio automático hasta revisar el incidente. Los diagnósticos registran transiciones sin rutas, excepciones, identificadores de claves ni contenido de archivos.
+
+#### T07-C3 · Rotación, revocación y recuperación
+
+[RingInventory](../Backend/Features/Authentication/RingInventory.cs) guarda fuera del anillo las huellas SHA-256 del registro, las claves y las revocaciones. El aprovisionamiento crea el inventario una sola vez. Para agregar una clave o una revocación, el repositorio verifica primero el inventario vigente, contrasta el nuevo XML con el que pidió escribir el framework y sustituye el inventario mediante un archivo temporal. Se presupone un único escritor. La escritura del XML y la del inventario son dos operaciones separadas. Una interrupción entre ellas deja una discrepancia que exige revisión. El servicio nunca reconstruye la referencia al arrancar.
+
+ASP.NET Core conserva la rotación automática predeterminada de 90 días. Al renovar el certificado RSA, configurar el nuevo en `DataProtection__CertificatePath` y los anteriores en `DataProtection__PreviousCertificatePaths__0`, `__1` y sucesivos. El certificado activo debe estar vigente. Un certificado histórico vencido puede seguir descifrando. Mantener los protectores necesarios para la clave inicial, claves anteriores y respaldos. Reiniciar con la configuración revisada y verificar datos anteriores y nuevos antes de habilitar el acceso. Renovar el certificado no vuelve a cifrar los XML anteriores. Ver la [configuración de certificados de ASP.NET Core](https://learn.microsoft.com/en-us/aspnet/core/security/data-protection/configuration/overview?view=aspnetcore-10.0).
+
+La caché nativa puede seguir usando un anillo anterior durante su actualización. El proveedor contrasta el identificador del [formato documentado de Data Protection](https://learn.microsoft.com/en-us/aspnet/core/security/data-protection/implementation/authenticated-encryption-details?view=aspnetcore-10.0) con el conjunto verificado de claves no revocadas. Rechaza cabeceras desconocidas y resultados de claves revocadas. El framework autentica y descifra los datos. Revalidar la cabecera al actualizar el runtime.
+
+**Procedimiento de recuperación para ensayar en S11**
+
+1. Detener las escrituras, conservar la evidencia y mantener cerrado el editor. Guardar el registro y todos los XML, incluidas las revocaciones, en la copia cifrada. Custodiar aparte el inventario vigente y los protectores.
+2. Restaurar en una carpeta aislada. Contrastar con la referencia actual obtenida del custodio independiente. Rechazar cualquier diferencia, incluida una copia anterior a una revocación. No aceptar una referencia aportada por la misma copia. Si falta la referencia actual, mantener el bloqueo.
+3. Comprobar con los protectores correspondientes que los datos vigentes se descifran y que los revocados se rechazan. No registrar los datos de prueba ni los secretos. Resolver los indicadores de bloqueo únicamente tras revisar la causa y autorizar la recuperación. Una restauración histórica de SQLite exige invalidar sesiones y revisar permisos conforme a ARQ-02 antes de reabrir.
+
+**Límite de confianza.** Dos rutas separadas pueden compartir volumen, permisos y administrador. Una identidad capaz de reemplazar también el inventario puede suplantar el conjunto. Si ambos indicadores son inaccesibles y los archivos originales reaparecen tras reiniciar, el inventario por sí solo no prueba que existió el incidente. S11 debe verificar una autoridad independiente con control de versiones, protección contra retrocesos y un bloqueo externo al proceso antes de habilitar la recuperación operativa.
+
+### T07-F1 · Contraseñas e intentos fallidos
+
+[EditorialPassword](../Backend/Features/Authentication/EditorialPassword.cs) valida de 15 a 128 puntos de código Unicode, admite espacios y repeticiones y conserva el texto sin recortar ni truncar. Las nuevas cuentas se crean con bloqueo habilitado. Una cuenta administrativa con LockoutEnabled desactivado no puede iniciar sesión. Comprobar este atributo al aprovisionar y recuperar cuentas.
+
+[EditorialLogin](../Backend/Features/Authentication/EditorialLogin.cs) usa el verificador de Identity antes de tomar el bloqueo de escritura. Si no corresponde verificar el hash real usa un hash sintético en memoria con las mismas opciones. El rechazo intenta completar al menos 200 ms desde el inicio de la comprobación, con espera asíncrona fuera de la transacción. Es una mitigación local de diferencias de coste. El tiempo total depende también de CPU, colas, almacenamiento y transporte.
+
+Tras un fallo se inicia una transacción de escritura SQLite y se recarga la cuenta. Si cambió la identidad, el sello o la elegibilidad, se descarta el resultado anterior. AccessFailedAsync cuenta fallos consecutivos sin ventana temporal. El quinto establece un bloqueo de 15 minutos y reinicia el contador. Los rechazos durante el bloqueo no lo prolongan. Al expirar comienza otro ciclo. En el acceso correcto se comprueba de nuevo el bloqueo y se confirma el reinicio del contador en la misma transacción que el alta de sesión. El bloqueo por intentos no modifica el SecurityStamp.
+
+El proveedor reintenta contención BUSY/LOCKED dentro del límite SQLite existente de cinco segundos por comando. No se repite un incremento ni se reenvía una operación de resultado incierto tras un fallo de commit. Los errores de persistencia se traducen a indisponibilidad.
+
+### T07-F2 · Control de solicitudes de login
+
+[LoginLimits](../Backend/Features/Authentication/LoginLimits.cs) aplica el middleware Rate Limiting de ASP.NET Core solo al endpoint marcado de inicio de sesión, después de los controles de transporte y anillo. [LoginWindows](../Backend/Features/Authentication/LoginWindows.cs) administra una ventana de FixedWindowRateLimiter por dirección, con diez permisos, sin cola ni temporizador individual. Cada ventana comienza al primer intento y dura 60 segundos de reloj monotónico. Al vencer se elimina en la próxima solicitud. El control externo del vencimiento permite informar del tiempo restante. Dos ventanas contiguas admiten una ráfaga de hasta veinte solicitudes en su frontera.
+
+Límite local inicial de 4.096 direcciones. Si se alcanza, una dirección nueva recibe 429 hasta el primer vencimiento y las cuotas activas se conservan. La memoria puede mantenerse asignada hasta el siguiente login. ConcurrencyLimiter admite dos solicitudes sin cola desde antes de leer la cookie hasta finalizar la verificación, incluida la actualización de intentos. Se libera antes de la espera asíncrona de F1 y del alta de sesión. Ante salida anticipada, error o cancelación se libera al abandonar el middleware. Los límites son por proceso. Reiniciar borra las cuotas por IP y deja intacto Identity en SQLite.
+
+La fuente es RemoteIpAddress. Se normaliza la representación binaria, se unifica IPv4 mapeada en IPv6 y se comparte una cuota de reserva si falta la dirección. Por defecto no se procesan encabezados reenviados. Authentication:TrustedProxies admite una lista de IP explícitas. Solo para login y desde un par autorizado se acepta un salto de X-Forwarded-For, el situado más a la derecha. Nunca se toma HTTPS de X-Forwarded-Proto. Se rechaza la activación automática de reenvío. Vite local puede compartir cuota de loopback.
+
+En S11 verificar la lista de pares, saneamiento de encabezados en el proxy, TLS hasta Kestrel, exclusión pública de ready, redes compartidas, número de procesos y límites de transporte para cuerpos lentos. Medir CPU, memoria retenida, latencia y comportamiento de la web pública con tráfico representativo. La saturación distribuida puede ocupar las dos plazas o la tabla de direcciones y afectar a otros inicios. Mantener disponible la recuperación de ARQ-05.
+
+### Alta inicial por consola privada · T07-G1
+
+Con autorización para la instalación, ejecutar desde el directorio de la API publicada `dotnet BakedWithLove.Api.dll --provision-admin` en una terminal local privada, sin redirecciones, grabación ni transcripción. Es un modo de ejecución independiente que termina sin iniciar HTTP. El arranque normal no crea usuarios.
+
+1. El responsable comprueba fuera de la aplicación la identidad del titular, los dos canales de ARQ-05, el entorno efectivo, la ruta absoluta explícita `Storage:DatabasePath` y la correspondencia de esa base con la instalación. El esquema no vincula la base a un entorno. Usar SQLite ya migrada en WAL y el anillo e inventario de ARQ-04 con la identidad del servicio. El comando no migra ni inicializa claves.
+2. Confirmar el identificador exacto mostrado (por ejemplo `BakedWithLove.Testing`), escribir el usuario del titular dos veces y autorizar literalmente `edit publish availability`. Si hay dudas, cancelar con Esc. La repetición evita errores de tecleo y requiere comprobación humana de titularidad.
+3. El titular introduce y repite en privado su contraseña conforme a F1. Toda entrada está oculta. No usar argumentos, variables, portapapeles, archivos ni automatización de entrada. El operador custodia la terminal sin observar el teclado ni dar acceso al shell. La consola presupone un equipo y operador confiables. No protege contra captura privilegiada, volcados de memoria o un administrador del sistema hostil.
+4. Salida 0 indica confirmación. Ante salida distinta de cero o interrupción verificar el estado antes de reintentar. Cualquier usuario previo o revisión histórica impide el alta. Escalar a conciliación si hay autores pendientes. No borrar usuarios, editar atribuciones ni usar este comando como recuperación.
+
+AUT-08 queda como objetivo para G3 y S11. G1 no habilita sesiones remotas. La restricción del acceso físico y de terminales remotas corresponde al sistema operativo. Pendientes el aislamiento del titular en G3 y la comprobación operativa de permisos, restauración y Linux en S11.
+
 ### ARQ-05 · Recuperación del acceso administrativo
 
 **Implementación en S7 y simulacro en S11 antes del acceso de S12.** Para un único administrador se adopta recuperación asistida, sin registro público ni nuevo endpoint. Al dar de alta a Daniel, acordar con el titular dos vías independientes de verificación y un responsable operativo autorizado. No usar los datos provisionales de la demo.
 
 1. Registrar solicitud y motivo. Verificar la identidad por los canales previamente acordados. Ante discrepancias suspender el trámite, sin revelar si existe la cuenta. Limitar intentos y registrar el resultado sin secretos.
-2. El operador autorizado inicia en consola privada un restablecimiento mediante Identity. Entregar por canal verificado un código de un solo uso, vinculado al usuario, con vigencia propuesta de 15 minutos. Daniel introduce el código y su nueva contraseña en una sesión privada supervisada sin exponerla al operador. No guardar secretos en registros, historial de comandos ni tickets.
+2. El operador autorizado inicia en consola privada un restablecimiento mediante Identity. Entregar por canal verificado un código de un solo uso, vinculado al usuario, con vigencia máxima de 15 minutos. Daniel introduce el código y su nueva contraseña en una sesión privada supervisada sin exponerla al operador. No guardar secretos en registros, historial de comandos ni tickets.
 3. Tras el cambio, invalidar códigos anteriores y todas las sesiones mediante ARQ-02. Mantener permisos y estado de la cuenta. Si la cuenta estaba desactivada, exigir revisión independiente para reactivarla. Avisar al titular y exigir inicio de sesión ordinario.
 4. Si se pierden ambos canales, escalar a verificación documentada de titularidad con BakedWithLove. No usar cuentas universales, contraseñas predeterminadas ni modificaciones manuales de tablas.
 
 **Aceptación.** Un código vencido, repetido o de otra cuenta no funciona. Verificar que el restablecimiento válido elimina el acceso con la contraseña y las cookies anteriores, no concede permisos adicionales y deja constancia sin credenciales. Ensayar también la falta de un canal confirmado y la cuenta desactivada.
 
 Referencia de [OWASP para recuperación de cuentas](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html).
+
+#### Alcance interno de T07-G2
+
+`AdministrativeRecovery` ofrece emisión, revocación y restablecimiento a la consola privada de G3. No se publica por HTTP. La verificación de identidad, la entrega y la entrada privada quedan fuera del servicio. Ninguna transacción espera interacción humana, red ni mensajería. El código se devuelve una vez en memoria tras confirmar la emisión. Si se pierde, volver a verificar la autorización y emitir otro. No registrar entradas, resultados secretos ni objetos de Identity.
+
+El proveedor específico de Identity solo acepta el propósito de restablecimiento y la cuenta preparada en un ámbito nuevo. La [fila de recuperación](MODELO-DATOS.md#recuperación-administrativa-t07-g2) se lee bajo la transacción de escritura de SQLite. Un fallo al confirmar impide declarar éxito o entregar un código. Si el resultado es incierto, detener el trámite y verificar el estado antes de reintentar. La indisponibilidad criptográfica impide operar.
+
+Identity valida F1, sustituye el hash y renueva el sello. Se exige una contraseña distinta a la actual. La verificación local de reutilización y el hash se ejecutan dentro de la transacción. La misma confirmación elimina la recuperación, reinicia el contador de login, retira el bloqueo temporal y revoca las sesiones del titular. Conserva identidad, estado, permisos y atribuciones. No se emiten cookies. Una cuenta desactivada sigue sin poder entrar.
+
+#### Procedimiento local de T07-G3
+
+El alta y la recuperación se ejecutan fuera del servidor HTTP. La [consolidación de T07](SPRINT-07.md#t07-h--consolidación-técnica-local) separa las garantías probadas en Windows de las comprobaciones de escrituras en S8 y de operación en S11.
+
+**Verificación independiente.** El responsable autorizado consulta el registro de titularidad acordado durante el alta. Contrasta la solicitud mediante dos canales ya registrados con controles de acceso independientes. Por ejemplo, llamar al número preacordado y solicitar confirmación por una segunda vía que no dependa del mismo dispositivo o cuenta. Iniciar ambos contactos desde el registro previo, sin usar datos propuestos durante la solicitud. Confirmar en ambos la identidad, el negocio y la petición concreta. Ante discrepancia, canal perdido o dependencia común, detener la emisión y escalar conforme a ARQ-05. Registrar responsable, hora, referencia del trámite y resultado sin secretos ni datos personales en logs. Escribir `DOS CANALES` solo confirma la declaración del operador. El software no verifica esos contactos.
+
+**Terminal.** Usar una consola privada local sin grabación, transcripción, redirección o captura de pantalla. Comprobar la instalación, identidad del servicio, base absoluta ya migrada en WAL y protección de ARQ-04. Cada comando admite un único argumento de modo. No pasar datos por argumentos, archivos, variables ni portapapeles.
+
+| Responsable | Comando desde la API publicada | Procedimiento |
+|---|---|---|
+| Operador | `dotnet BakedWithLove.Api.dll --issue-recovery` | Tras la verificación, repetir el entorno y el usuario, declarar ambos canales y confirmar con `EMITIR`. Se sustituye inmediatamente cualquier código previo. Entregar el código por la vía verificada y pulsar una tecla para ocultarlo. |
+| Titular | `dotnet BakedWithLove.Api.dll --recover-password` | En un proceso nuevo, introducir personalmente usuario, código, contraseña nueva y repetición. El operador se aparta del teclado y la pantalla. El último Enter confirma. La aplicación termina sin iniciar sesión. |
+| Operador | `dotnet BakedWithLove.Api.dll --revoke-recovery` | Ante abandono o entrega incierta, confirmar entorno y usuario y escribir `REVOCAR`. Afecta al código vigente de esa cuenta. Coordinar para evitar revocar una emisión posterior. |
+
+Esc o Ctrl+C durante la entrada y antes de confirmar cancelan sin enviar la operación. Una vez emitido, ocultar el código no revoca la fila. Ante salida 1 o interrupción durante la confirmación, comprobar el estado antes de reintentar. Salida 0 indica operación confirmada. Tras un cambio correcto, avisar por un canal independiente y exigir un login ordinario.
+
+**Límites.** El titular solo debe interactuar con el proceso de cambio ya iniciado, sin control del shell al terminar. La separación es funcional. La aplicación no impone roles del sistema operativo a quien pueda lanzar comandos, no distingue por sí sola una terminal local de una remota y no impide que un operador que conoce el código intente usarlo. Limpiar la pantalla no garantiza borrar el historial de la terminal. No habilitar atención remota ni entregar un shell al titular. AUT-08, aislamiento efectivo, permisos del host, custodia de registros y Linux siguen pendientes de S11.
 
 ### Sustitución progresiva de la maqueta
 
@@ -111,3 +247,71 @@ foreach ($port in 5080, 5173) {
     }
 }
 ```
+
+## Persistencia · S7 T06
+
+[Program.cs](../Backend/Program.cs) registra un [contexto por ámbito](../Backend/Data/BakedWithLoveDbContext.cs). Microsoft.EntityFrameworkCore.Sqlite 10.0.16 incorpora el proveedor y Microsoft.EntityFrameworkCore.Design 10.0.16 se mantiene privado para las herramientas. SDK 10.0.404 y [CLI local](../.config/dotnet-tools.json) dotnet-ef 10.0.16 desde T06-D. El arranque no inicializa el esquema ni ejecuta migraciones. El endpoint de vida no resuelve el contexto.
+
+[SqliteStorage](../Backend/Data/SqliteStorage.cs) toma Storage:DatabasePath o la variable Storage__DatabasePath. La ruta debe ser absoluta. Por defecto utiliza BakedWithLove/bakedwithlove.db bajo LocalApplicationData. El operador deberá preparar el directorio local persistente con permisos para el proceso y los archivos auxiliares antes del primer uso. El volumen del alojamiento queda por verificar antes del despliegue. No almacenar la base bajo la raíz pública, en el repositorio ni en un volumen de red.
+
+| Ámbito | Configuración verificada |
+|---|---|
+| Archivo | Las conexiones de trabajo exigen WAL y lo activan si hace falta. La comprobación de existencia de EF anterior a la migración abre en solo lectura y omite la configuración de escritura. |
+| Conexión | Caché privada, sin pooling. Activar Foreign Keys en la cadena y synchronous=FULL al abrir. Verificar valores 1 y 2 respectivamente tanto en apertura síncrona como asíncrona. |
+| Comandos | DefaultTimeout de Microsoft.Data.Sqlite y CommandTimeout de EF de 5 segundos. Incluye comandos implícitos del proveedor. Es un límite de espera del proveedor ante contención, independiente del PRAGMA busy_timeout nativo y del plazo HTTP. |
+
+Las [pruebas de configuración](../Backend.Tests/Data/SqliteSettingsTests.cs) distinguen una escritura con token vencido (DbUpdateConcurrencyException) de un segundo escritor bloqueado (SqliteException, SQLITE_BUSY 5). SQLITE_LOCKED 6 también indica contención y puede requerir revisar el uso de la conexión. No traducir todo DbUpdateException a conflicto. En S8 una versión obsoleta corresponde a 409, la contención agotada a 503 y las restricciones se clasifican según la causa. No reintentar operaciones de negocio a ciegas. [Errores y tiempos de espera del proveedor](https://learn.microsoft.com/en-us/dotnet/standard/data/sqlite/database-errors).
+
+### Disponibilidad y almacenamiento de fotos en T06-E
+
+Consultar [las sondas](API-CONTRACTS.md#arq-07--vida-y-disponibilidad) directamente desde el host. El proxy de Vite es local. En producción bloquear /api/ready en el proxy público. La sonda abre SQLite en solo lectura, sin migrar ni crear la base. Desde T07-B4 obtiene una sola vez los identificadores de migración del ensamblado mediante GetMigrations y las columnas mapeadas del modelo EF, sin conexión a la base operativa.
+
+En cada solicitud, una transacción de lectura diferida compara todos los MigrationId en orden ordinal, sin admitir ausencias ni identificadores adicionales. Comprueba mediante sqlite_schema y pragma_table_xinfo las tablas y columnas del catálogo e Identity, incluidas las calculadas, y las columnas del historial. SiteState debe tener una única fila con Id 1 y Sequence entero no negativo. Una base sin cuentas ni publicaciones puede estar lista. El control no exige que coincida la versión de herramienta ProductVersion ni sustituye las pruebas de índices, restricciones y disparadores de B3.
+
+SQLite espera hasta un segundo por contención en la sonda. El límite HTTP de dos segundos acota la espera de la respuesta. Una operación síncrona de disco ya iniciada puede terminar después. Usar almacenamiento local.
+
+Sin Storage:PhotosPath la sonda omite fotos. Para habilitarlas, preparar una raíz privada absoluta en un volumen persistente fuera del repositorio y de la raíz web. Crear cuatro subdirectorios y dar a la cuenta de la API permisos de lectura, creación y eliminación. Ejemplo de preparación en PowerShell para desarrollo, tras comprobar que se trata del volumen deseado.
+
+```powershell
+$env:Storage__PhotosPath = Join-Path $env:LOCALAPPDATA 'BakedWithLove/photos'
+foreach ($folder in 'normalized', 'thumbnails', 'full', 'temporary') {
+    New-Item -ItemType Directory -Force -Path (Join-Path $env:Storage__PhotosPath $folder)
+}
+```
+
+Se reservan para copias normalizadas, miniaturas, derivados completos y trabajo temporal, respectivamente. La sonda crea un archivo aleatorio exclusivo de un byte por directorio, lo lee y lo elimina al cerrar. Si falta un directorio devuelve 503 sin recrearlo. En S10 quedarán la carga, el saneamiento y la entrega autorizada. Validar el volumen real en S11.
+
+### PER-09 · Procedimiento de respaldo con WAL
+
+1. Reservar una ventana de respaldo. Suspender escrituras, cambios de esquema y purga de fotos. Conservar disponibles las lecturas. Identificar revisión y secuencia de referencia.
+2. Abrir origen y destino separados. Crear una copia nueva mediante [SqliteConnection.BackupDatabase](https://learn.microsoft.com/en-us/dotnet/standard/data/sqlite/backup). Con WAL activo puede haber transacciones confirmadas fuera del archivo principal. Nunca copiar solo el .db en uso. Un checkpoint por sí solo tampoco impide cambios posteriores.
+3. Con la copia cerrada, incluir las fotos de todas las revisiones recuperables y borradores, un manifiesto con secuencia e integridad de archivos y las claves protegidas según ARQ-04 cuando existan. Mantener el protector separado. Reanudar escrituras tras asegurar la copia coherente. Cifrar y transferir a almacenamiento independiente sin sustituir el último respaldo verificado.
+4. Restaurar en directorio aislado y vacío, sin reutilizar archivos -wal o -shm del servidor. Verificar integrity_check = ok, foreign_key_check sin filas, punteros, versiones, existencias, referencias y archivos. Registrar el tiempo de recuperación antes de aceptar la copia.
+5. Mantener el acceso administrativo cerrado y detener los escritores. Validar también el anillo, inventario y protectores. Contrastar identidades, estado, permisos y autores con evidencia independiente posterior al respaldo. Si falta evidencia o hay discrepancias sin resolver, mantener el bloqueo.
+6. Sin servidor atendiendo solicitudes, conciliar los permisos autorizados, eliminar las sesiones y recuperaciones restauradas y renovar los sellos de todas las cuentas en una transacción. Verificar la confirmación, la integridad y las referencias históricas. Ante fallo, revertir y no reabrir. La consola del titular carece de una operación masiva.
+7. Una copia puede recuperar hashes de contraseñas ya sustituidas. Antes de reabrir, mantener inhabilitadas las cuentas dudosas y renovar credenciales afectadas mediante verificación independiente. Probar en aislamiento el rechazo de códigos, cookies y contraseñas antiguas, el login ordinario y los permisos efectivos. Documentar evidencia sin secretos y obtener aprobación del responsable. El ensayo sintético de G3 no habilita la reapertura operativa de S11.
+
+El [ensayo de T06-F](../Backend.Tests/Data/SqliteBackupTests.cs) desactiva el checkpoint automático en la conexión temporal y confirma una publicación con datos en WAL. Tras BackupDatabase se cierra el destino y se restaura solo la copia cerrada en otra carpeta. Se comprueban integridad, FK, historial de migraciones, secuencia, revisión, existencias, metadatos de foto y protección contra borrado. Quedan para S11 los archivos reales, claves, cifrado, permisos del volumen definitivo y tiempos de recuperación. [Guía de copia de SQLite](https://www.sqlite.org/backup.html).
+
+### Preparar la base de desarrollo
+
+Desde la raíz en PowerShell, restaurar las herramientas y comprobar el modelo sin aplicar la migración.
+
+```powershell
+dotnet tool restore
+dotnet restore Backend
+dotnet tool run dotnet-ef -- migrations has-pending-model-changes --project Backend
+```
+
+Solo cuando se autorice crear la base de desarrollo, usar una carpeta local con permisos de escritura para la cuenta de la API. La siguiente receta usa la ruta predeterminada de Windows. Verificar primero que el destino y la configuración sean los previstos. Si ya existe una base, detenerse y revisar su historial y respaldo.
+
+```powershell
+$folder = Join-Path $env:LOCALAPPDATA 'BakedWithLove'
+$database = Join-Path $folder 'bakedwithlove.db'
+if (Test-Path -LiteralPath $database) { throw 'Ya existe una base. Revisar antes de continuar.' }
+New-Item -ItemType Directory -Path $folder -Force -ErrorAction Stop | Out-Null
+$env:Storage__DatabasePath = $database
+dotnet tool run dotnet-ef -- database update AddAdministrativeIdentity --project Backend
+```
+
+La aplicación no llama a EnsureCreated ni a Migrate. En bases existentes usar un destino de migración revisado para ese entorno. Volver a la versión cero elimina las tablas y su contenido. Reservar esa comprobación para las pruebas desechables de [T06-D](SPRINT-07.md). Una base detenida en T06 devuelve 503 en esta versión. Si contiene revisiones, la migración de Identity rechazará los autores sin conciliar. Consultar SEG-18 antes de planificar su actualización.

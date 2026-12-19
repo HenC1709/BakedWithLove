@@ -284,3 +284,5 @@ Los otros 27 hallazgos corresponden a imágenes, llamadas a la acción, textos, 
 ## Sprint 6 · Cierre local del 13 de diciembre de 2026
 
 Pasaron lint, 38 pruebas unitarias, compilación de producción y 120 ejecuciones de Chromium con tres trabajadores. En .NET pasaron la compilación Release sin restaurar paquetes y la comprobación HTTP del puerto 5087. El [ensayo](DEMO-VISUAL.md) forma parte de las 120 ejecuciones. Consultar [resultados y pendientes](SPRINT-06.md) para distinguir pruebas locales, CI remota y aceptación del cliente.
+
+La ejecución posterior del PR falló en tres pruebas de Galería. [INC-S6-001](INC-S6-001.md) recoge la reproducción, la corrección tipográfica, las validaciones locales y el criterio de cierre en Ubuntu.
