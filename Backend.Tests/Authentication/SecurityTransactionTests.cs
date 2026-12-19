@@ -1,4 +1,5 @@
 using System.Data.Common;
+using System.Net;
 using System.Security.Claims;
 using BakedWithLove.Api.Data;
 using BakedWithLove.Api.Features.Authentication;
@@ -58,9 +59,11 @@ public sealed partial class DataProtectionTests
     }
 
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task SecurityTransactionOrdersRevocationAndSyntheticWrite(bool revokeFirst)
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    public async Task SecurityTransactionOrdersRevocationAndSyntheticWrite(bool revokeFirst, bool logout)
     {
         using var certificate = LoopbackCertificate();
         var attempt = new WriterAttempt();
@@ -70,24 +73,35 @@ public sealed partial class DataProtectionTests
         var services = scope.ServiceProvider;
         var db = services.GetRequiredService<BakedWithLoveDbContext>();
         var validator = services.GetRequiredService<EditorialSessionValidator>();
-        var signIn = services.GetRequiredService<SignInManager<ApplicationUser>>();
-        var user = await db.Users.SingleAsync(u => u.Id == Account);
-        var ticket = await signIn.CreateUserPrincipalAsync(user);
+        var jar = new CookieContainer();
+        using var client = HttpsClient(app, certificate, jar);
+        await LoginAsEditor(client);
+        var csrf = await RequestToken(client);
+        var auth = ReadTicket(app, jar);
+        var ticket = auth.Principal;
+        var expiry = auth.Properties.ExpiresUtc!.Value;
+        async Task<bool> Revoke()
+        {
+            if (!logout)
+                return (await changes.SetPermissionAsync(Account, "edit", false, default)).Succeeded;
+            using var response = await Submit(client, csrf, logout: true);
+            return response.StatusCode == HttpStatusCode.NoContent;
+        }
         await db.Database.ExecuteSqlRawAsync("CREATE TABLE SyntheticWrites (Id INTEGER PRIMARY KEY)");
-        Assert.True(await validator.IsCurrentAsync(ticket, default));
+        Assert.True(await validator.IsCurrentAsync(ticket, expiry, ticketClock, default));
         Assert.True(ticket.HasClaim(EditorialIdentity.PermissionClaim, "edit"));
 
         if (revokeFirst)
-            Assert.True((await changes.SetPermissionAsync(Account, "edit", false, default)).Succeeded);
+            Assert.True(await Revoke());
 
         await using var transaction = await db.Database.BeginTransactionAsync();
-        var authorized = await validator.IsCurrentAsync(ticket, default)
+        var authorized = await validator.IsCurrentAsync(ticket, expiry, ticketClock, default)
             && ticket.HasClaim(EditorialIdentity.PermissionClaim, "edit");
-        Task<IdentityResult>? revocation = null;
+        Task<bool>? revocation = null;
         if (!revokeFirst)
         {
             attempt.Started = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            revocation = Task.Run(() => changes.SetPermissionAsync(Account, "edit", false, default));
+            revocation = Task.Run(Revoke);
             await attempt.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
             Assert.False(revocation.IsCompleted);
         }
@@ -101,10 +115,10 @@ public sealed partial class DataProtectionTests
             await transaction.RollbackAsync();
 
         if (revocation != null)
-            Assert.True((await revocation).Succeeded);
+            Assert.True(await revocation);
         Assert.Equal(revokeFirst ? 0 : 1,
             await db.Database.SqlQueryRaw<int>("SELECT COUNT(*) AS Value FROM SyntheticWrites").SingleAsync());
-        Assert.False(await validator.IsCurrentAsync(ticket, default));
+        Assert.False(await validator.IsCurrentAsync(ticket, expiry, ticketClock, default));
     }
 
     [Fact]
@@ -114,8 +128,13 @@ public sealed partial class DataProtectionTests
         await using var app = await StartAuthentication(certificate);
         using var scope = app.Services.CreateScope();
         var validator = scope.ServiceProvider.GetRequiredService<EditorialSessionValidator>();
-        var incomplete = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, Account)], "test"));
-        Assert.False(await validator.IsCurrentAsync(incomplete, default));
+        var jar = new CookieContainer();
+        using var client = HttpsClient(app, certificate, jar);
+        await LoginAsEditor(client);
+        var auth = ReadTicket(app, jar);
+        var identity = (ClaimsIdentity)auth.Principal.Identity!;
+        identity.RemoveClaim(identity.FindFirst("AspNet.Identity.SecurityStamp")!);
+        Assert.False(await validator.IsCurrentAsync(auth.Principal, auth.Properties.ExpiresUtc!.Value, ticketClock, default));
         var changes = app.Services.GetRequiredService<EditorialSecurityChanges>();
         var db = scope.ServiceProvider.GetRequiredService<BakedWithLoveDbContext>();
         var original = await db.Users.Where(u => u.Id == Account).Select(u => u.SecurityStamp).SingleAsync();

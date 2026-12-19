@@ -421,3 +421,54 @@ SEG-03. Al emitir un ticket y en cada petición privada que presenta uno válido
 | SEG-34 · Restauración de sesiones revocadas desde una base histórica | Alta | Pendiente de recuperación operativa en S11. Mantener cerrado el acceso privado, reconciliar estado, credenciales y permisos con una referencia vigente, invalidar sellos restaurados y demostrar el rechazo de tickets previos antes de reabrir. |
 
 [CurrentAuthorizationTests](../Backend.Tests/Authentication/CurrentAuthorizationTests.cs) usa dos clientes HTTPS con cookies separadas y cuentas sintéticas. [SecurityTransactionTests](../Backend.Tests/Authentication/SecurityTransactionTests.cs) comprueba atomicidad y orden de las escrituras. Los clientes no representan pruebas físicas de dos dispositivos. SEG-13 sigue abierto. AUT-06 conserva pendiente la decisión comercial entre cierre individual y global. Sin cambios de logout, migraciones ni operaciones comerciales.
+
+## T07-E2.1 · Persistencia y ciclo de vida de sesiones
+
+AUT-06 aprobada para cierre individual. [Modelo y recuperación](MODELO-DATOS.md#sesiones-administrativas-t07-e21). Se registró el servicio de limpieza en Program.cs. E2.2 queda pendiente. La prueba de D2 que demuestra SEG-12 sigue vigente y la aplicación todavía no emite ni revoca registros de sesión.
+
+### Inspección y pruebas físicas
+
+Se descartó una generación preliminar con la herramienta global 10.0.8. Se regeneró en copia temporal con el manifiesto del proyecto y dotnet-ef 10.0.16. Antes de aplicar se inspeccionaron ambos scripts entre AddAdministrativeIdentity y 20261219003742_AddAdministrativeSessions. Up crea la tabla, tres CHECK, PK, FK, dos índices e inserta la fila de historial. Down elimina la tabla y la fila de historial. Ambos son transaccionales y no reconstruyen otras tablas.
+
+- [Migración](../Backend.Tests/Data/AdministrativeSessionMigrationTests.cs). Instalación limpia y actualización con catálogo, fotos y cuentas sintéticas. Tras reabrir, revertir y reaplicar se verificaron datos previos, historial, integridad, FK, índices y las definiciones de los 20 triggers. La tabla reaparece vacía. Se comprobaron PK, formato, tipos, límites temporales, pertenencia y cascada.
+- [Readiness](../Backend.Tests/Data/StorageReadinessTests.cs). El sondeo existente detecta historial anterior, tabla ausente y columna faltante con 503 y vuelve a 200 con esquema completo. Health sigue en 200. Los índices y restricciones se inspeccionan en las pruebas físicas, no en el sondeo.
+- [Limpieza](../Backend.Tests/Data/AdministrativeSessionCleanupTests.cs). Se probaron 1.001 vencidas con dos filas aún no vencidas, una ya revocada. La primera pasada eliminó 1.000 y la segunda una. Un trigger sintético abortó el segundo lote y preservó el primero. Un escritor SQLite real retuvo la transacción mientras se consultaron health y ready por HTTP. La limpieza abandonó sin eliminar filas y pudo reanudarse tras liberar el bloqueo.
+
+### Seguimiento de riesgos
+
+| Riesgo | Prioridad | Control y pendiente |
+|---|---|---|
+| SEG-35 · Sesión de otra cuenta | Crítica | FK y cascada verificadas. E2.2 deberá comprobar el titular del ticket y de la fila. |
+| SEG-36 · Emisión antes del commit o fila huérfana | Alta | Limpieza por vencimiento disponible. Probar el orden de emisión y fallos de persistencia en E2.2. |
+| SEG-37 · Vencimientos divergentes | Alta | Restricciones de tiempo en SQLite. Unificar el instante del ticket y del registro en E2.2. |
+| SEG-38 · Acumulación de sesiones | Media | Limpieza diaria acotada. Vigilar acumulación si los vencimientos superan la capacidad o se aplazan pasadas. |
+| SEG-39 · Antiforgery entre sesiones del mismo usuario | Alta | Pendiente de vinculación y pruebas cruzadas en E2.2. |
+| SEG-40 · Contención por limpieza | Alta | Transacción por lote, espera SQLite de un segundo y presupuesto entre lotes. Validar con carga operativa en S11. |
+| SEG-41 · Pérdida de revocaciones en Down | Alta | Reversión destructiva comprobada. Mantener cerrado el editor hasta invalidar sesiones y sellos y verificar el rechazo de tickets históricos. Ensayo pendiente de S11 junto a SEG-34. |
+
+SEG-12, SEG-13 y SEG-33 requieren integración en E2.2. SEG-30 continúa hasta probar las escrituras comerciales de S8. No se usaron cuentas, claves ni bases comerciales.
+
+### Validación local de E2.1
+
+Windows, copias temporales y datos sintéticos. Release con advertencias como errores, formato de ambos proyectos, Test-ApiHealth, ESLint, TypeScript y Vite correctos. Pasaron 407/407 pruebas, con 246 xUnit (237 previas y nueve nuevas), 41 Vitest y 120 Playwright Chromium. Un reloj controlado verificó que a los cinco segundos no se inicia otro lote. El límite no interrumpe una sentencia en curso. No se esperaron 24 horas reales ni se midió capacidad de producción. Linux, CI remota y recuperación operativa pendientes.
+
+## T07-E2.2 · Cierre individual y consolidación de T07-E
+
+Regresión local en Windows con copias temporales. Pasaron 422/422 pruebas, con 261 xUnit (246 anteriores y 15 nuevas), 41 Vitest y 120 Playwright Chromium. Release con advertencias como errores, Test-ApiHealth, ESLint, TypeScript y Vite correctos. La primera verificación de formato señaló tres inicializadores de prueba. Se corrigieron y se repitieron compilación, xUnit, salud y formato de ambos proyectos con resultado satisfactorio. Linux, CI remota y recuperación operativa pendientes. T07-F sin iniciar.
+
+AUT-06 implementada en el backend. [Flujo de sesión](ARQUITECTURA.md#aut-06--cierre-individual-aprobado) y [contratos HTTP](API-CONTRACTS.md). La primera solicitud privada con un ticket anterior sin bwl:session exige autenticarse de nuevo. No se generaron migraciones. Se mantiene el esquema de E2.1.
+
+### Evidencia y seguimiento
+
+| Riesgos | Resultado local y límites |
+|---|---|
+| SEG-03 y SEG-31 | Siguen pasando los casos E1 de estado, contraseña, concesión y retirada de permisos, sello y rollback. La comprobación de sesión se integra en la misma consulta. Las modificaciones de cuenta deben seguir usando EditorialSecurityChanges. |
+| SEG-12 y SEG-13 | En D2 se invirtió la expectativa del replay a 401 y se volvió a enviar la copia al vencer. Dos sesiones del mismo usuario y una de otra cuenta se aislaron por HTTPS. El cierre invalidó solo la fila seleccionada, incluso al reiniciar el host. Un cambio posterior de permiso invalidó la sesión restante del titular y conservó la otra cuenta. Pendiente el recorrido en dispositivos físicos. |
+| SEG-30 | [Prueba de escritura sintética](../Backend.Tests/Authentication/SecurityTransactionTests.cs) en ambos órdenes tanto con logout como con cambio de permiso. Cero escrituras si la revocación confirma primero. Una si la escritura obtiene antes la transacción y revalida. Repetir en S8 con cada escritura comercial. |
+| SEG-32 y SEG-37 | Se compararon instantes de emisión y vencimiento del ticket con la fila usando reloj fraccionario. Duración de 28.800 segundos por defecto, sin renovación. Se rechazaron una fila futura y un vencimiento divergente. |
+| SEG-33 y SEG-36 | Una FK diferida sintética provocó fallos reales de commit en SQLite durante alta y cierre. Respuestas 503 sin Set-Cookie, rollback y reintento correcto. Health y ready continuaron en 200. Dos cierres concurrentes dieron 204 y 401. Un interceptor simuló un fallo posterior al commit. El alta dejó una fila sin cookie que vencerá y el cierre conservó la revocación. |
+| SEG-34 y SEG-41 | Se restauró una copia SQLite anterior al logout con el servidor detenido y se comprobó que la fila restaurada carecía de revocación. Se eliminaron sesiones y renovaron sellos en una transacción antes de reabrir. Con el mismo anillo se rechazó la copia y se permitió un login nuevo. Es una prueba del procedimiento manual en datos sintéticos. La restauración por sí sola puede reactivar sesiones. Mantener el bloqueo operativo y el ensayo de reversión, conciliación y restauración en S11. |
+| SEG-35 y SEG-39 | Se rechazaron tickets sin identificador, con identificador duplicado, sin fila o con otro titular. Una sesión recibió el token y la cookie antiforgery de otra del mismo usuario. El cierre devolvió 400 y ninguna fila fue revocada. |
+| SEG-38 y SEG-40 | Continúan pasando los límites de limpieza, conservación de filas vigentes y contención de E2.1. Quedan pendientes la carga real y la observación de acumulación en S11. |
+
+Las pruebas de [aislamiento](../Backend.Tests/Authentication/IndividualSessionTests.cs) y [persistencia](../Backend.Tests/Authentication/SessionPersistenceTests.cs) usan Kestrel, certificado temporal con confianza limitada al cliente de prueba y SQLite temporal. El reinicio se ensayó reconstruyendo el host. No se simuló un corte eléctrico. Playwright cubre la regresión pública. La integración del editor con navegador y teléfono sigue pendiente de S9 y S12.

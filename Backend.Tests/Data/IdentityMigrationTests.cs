@@ -136,10 +136,11 @@ public sealed partial class IdentityMigrationTests : IDisposable
     private sealed class InjectedFailure(string marker) : Exception(marker);
 
     [Fact]
-    public void FreshInstallRunsBothMigrations()
+    public void FreshInstallRunsAllMigrations()
     {
         db.Database.Migrate();
-        Verify(true);
+        Verify(true, sessions: true);
+        Assert.Equal(0L, Scalar("SELECT count(*) FROM AdministrativeSessions"));
         Assert.Equal(0L, Scalar("SELECT count(*) FROM AspNetUsers"));
         Assert.Equal(0L, Scalar("SELECT count(*) FROM Revisions"));
         Assert.Empty(db.Database.GetPendingMigrations());

@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using BakedWithLove.Api.Data;
 using BakedWithLove.Api.Features.Authentication;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -13,12 +14,19 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace BakedWithLove.Api.Tests.Authentication;
 
 public sealed partial class DataProtectionTests
 {
     private const string TestPassword = "Synthetic!7-Only";
+
+    private static CookieAuthenticationOptions TicketOptions(WebApplication app) =>
+        app.Services.GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>().Get(EditorialAuthentication.Scheme);
+
+    private static AuthenticationTicket ReadTicket(WebApplication app, CookieContainer jar) =>
+        TicketOptions(app).TicketDataFormat.Unprotect(jar.GetCookies(new Uri(app.Urls.Single()))[AuthCookie]!.Value)!;
 
     private static X509Certificate2 LoopbackCertificate()
     {

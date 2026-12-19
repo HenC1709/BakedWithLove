@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using BakedWithLove.Api.Data;
+using BakedWithLove.Api.Data.Entities;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -9,7 +10,21 @@ namespace BakedWithLove.Api.Features.Authentication;
 
 internal sealed class EditorialSessionValidator(BakedWithLoveDbContext db, IOptions<IdentityOptions> options)
 {
-    internal async Task<bool> IsCurrentAsync(ClaimsPrincipal principal, CancellationToken cancellation)
+    internal Task<bool> CanStartAsync(ClaimsPrincipal principal, CancellationToken cancellation) =>
+        MatchesAsync(principal, null, 0, 0, cancellation);
+
+    internal async Task<bool> IsCurrentAsync(ClaimsPrincipal principal, DateTimeOffset expiry,
+        TimeProvider clock, CancellationToken cancellation)
+    {
+        var session = EditorialSessions.Id(principal);
+        var now = clock.GetUtcNow();
+        return session != null && expiry > now
+            && await MatchesAsync(principal, session, now.ToUnixTimeSeconds(), expiry.ToUnixTimeSeconds(), cancellation)
+            && expiry > clock.GetUtcNow();
+    }
+
+    private async Task<bool> MatchesAsync(ClaimsPrincipal principal, string? session, long now, long expiry,
+        CancellationToken cancellation)
     {
         var types = options.Value.ClaimsIdentity;
         var id = principal.FindFirstValue(types.UserIdClaimType);
@@ -20,8 +35,12 @@ internal sealed class EditorialSessionValidator(BakedWithLoveDbContext db, IOpti
         if (!File.Exists(db.Database.GetDbConnection().DataSource))
             throw new IOException("Almacén de identidad no disponible.");
 
-        var account = await db.Users.AsNoTracking().AsSingleQuery()
-            .Where(user => user.Id == id)
+        var users = db.Users.Where(user => user.Id == id);
+        if (session != null)
+            users = users.Where(user => db.Set<AdministrativeSession>().Any(row =>
+                row.Id == session && row.UserId == user.Id && row.RevokedAtUtc == null
+                && row.CreatedAtUtc <= now && row.ExpiresAtUtc == expiry));
+        var account = await users.AsNoTracking().AsSingleQuery()
             .Select(user => new
             {
                 user.IsActive,
@@ -45,9 +64,7 @@ internal sealed class EditorialSessionValidator(BakedWithLoveDbContext db, IOpti
         var http = context.HttpContext;
         var validator = http.RequestServices.GetRequiredService<EditorialSessionValidator>();
         if (context.Principal is { } principal && context.Properties.ExpiresUtc is { } expiry
-            && expiry > context.Options.TimeProvider!.GetUtcNow()
-            && await validator.IsCurrentAsync(principal, http.RequestAborted)
-            && expiry > context.Options.TimeProvider.GetUtcNow())
+            && await validator.IsCurrentAsync(principal, expiry, context.Options.TimeProvider!, http.RequestAborted))
             return;
 
         context.RejectPrincipal();

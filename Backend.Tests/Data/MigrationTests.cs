@@ -175,12 +175,19 @@ public sealed class MigrationTests : IDisposable
     }
 
     [Fact]
-    public void SnapshotMatchesCurrentModelAndOnlyIdentityChangedSinceInitial()
+    public void SnapshotMatchesCurrentModelAndEachMigrationHasOnlyExpectedChanges()
     {
         using var db = new BakedWithLoveDbContext(options);
         var current = db.GetService<IDesignTimeModel>().Model.GetRelationalModel();
         Assert.False(db.Database.HasPendingModelChanges());
-        var changes = db.GetService<IMigrationsModelDiffer>().GetDifferences(InitialModel(db), current);
+        var differ = db.GetService<IMigrationsModelDiffer>();
+        var identity = IdentityModel(db);
+        var sessions = differ.GetDifferences(identity, current);
+        Assert.Equal(3, sessions.Count);
+        Assert.Equal("AdministrativeSessions", Assert.Single(sessions.OfType<CreateTableOperation>()).Name);
+        Assert.Equal(new[] { "IX_AdministrativeSessions_ExpiresAtUtc", "IX_AdministrativeSessions_UserId" },
+            sessions.OfType<CreateIndexOperation>().Select(index => index.Name).Order());
+        var changes = differ.GetDifferences(InitialModel(db), identity);
         Assert.Equal(10, changes.Count);
         Assert.Equal(new[] { "AspNetUserClaims", "AspNetUserLogins", "AspNetUserTokens", "AspNetUsers" }.Order(),
             changes.OfType<CreateTableOperation>().Select(t => t.Name).Order());

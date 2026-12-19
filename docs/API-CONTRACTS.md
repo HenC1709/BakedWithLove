@@ -78,12 +78,14 @@ El navegador accederá al panel y la API bajo el mismo origen HTTPS. No guardar 
 
 | Método y ruta | Resultado previsto |
 |---|---|
-| GET /api/auth/antiforgery | Obtener el token para la cabecera X-CSRF-TOKEN desde el editor. Renovar tras autenticar. |
-| POST /api/auth/login | Validar userName y password con Identity. Devolver 200 con userId y permissions o 401 genérico ante credenciales rechazadas. Sin registro público. Límite de intentos pendiente de T07-F. |
+| GET /api/auth/antiforgery | Obtener el token para X-CSRF-TOKEN. El token autenticado se vincula a la sesión actual, incluso entre sesiones de la misma cuenta. |
+| POST /api/auth/login | Validar userName y password con Identity. Confirmar una sesión independiente antes de emitir la cookie. Devolver 200 con userId y permissions o 401 genérico ante credenciales rechazadas. Sin registro público. Límite de intentos pendiente de T07-F. |
 | GET /api/auth/session | Identidad y capacidades verificadas contra SQLite. Sesión inválida o desactualizada devuelve 401. Si falla la consulta, devolver 503 y conservar la cookie. |
-| POST /api/auth/logout | Con identidad y CSRF válidos, eliminar ambas cookies y responder 204. La invalidación de copias del ticket sigue pendiente de T07-E2 y AUT-06. |
+| POST /api/auth/logout | Con identidad y CSRF válidos, confirmar la revocación de esa sesión, eliminar ambas cookies y responder 204. Las copias del ticket pierden acceso. Las demás sesiones permanecen válidas. |
 
-Después de login y logout, descartar el token anterior y solicitar otro mediante GET /api/auth/antiforgery. El cliente debe esperar a que el navegador procese los cambios de cookies. El cierre en D2 solo afecta al navegador que recibió la respuesta. No se ha aprobado la revocación global.
+Después de login y logout, descartar el token anterior y solicitar otro mediante GET /api/auth/antiforgery. El cliente debe esperar a que el navegador procese los cambios de cookies. Un token de otra sesión devuelve 400 invalid_csrf. Un ticket anterior sin identificador de sesión o ya revocado devuelve 401 unauthenticated.
+
+Si falla la persistencia, devolver 503 authentication_unavailable sin emitir ni eliminar cookies. Ante una respuesta perdida o un fallo posterior al commit, comprobar GET /api/auth/session al recuperarse el servicio antes de asumir el resultado. Solo un cierre confirmado devuelve 204.
 
 Validar antifalsificación en operaciones de escritura, incluido inicio y cierre de sesión. Comprobar en el servidor permisos de edición, publicación y disponibilidad. Inicialmente solo Daniel los tiene. Aprovisionar la cuenta fuera del repositorio. Respuestas privadas y vista previa con Cache-Control: no-store. Referencias de [Identity](https://learn.microsoft.com/en-us/aspnet/core/security/authentication/identity?view=aspnetcore-10.0) y [protección antifalsificación](https://learn.microsoft.com/en-us/aspnet/core/security/anti-request-forgery?view=aspnetcore-10.0).
 

@@ -17,6 +17,40 @@ namespace BakedWithLove.Api.Data.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.16");
 
+            modelBuilder.Entity("BakedWithLove.Api.Data.Entities.AdministrativeSession", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("CreatedAtUtc")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("ExpiresAtUtc")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long?>("RevokedAtUtc")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpiresAtUtc");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("AdministrativeSessions", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Sessions_Id", "typeof(Id) = 'text' AND length(Id) = 64 AND length(CAST(Id AS BLOB)) = 64 AND Id NOT GLOB '*[^0-9a-f]*'");
+
+                            t.HasCheckConstraint("CK_Sessions_Lifetime", "typeof(CreatedAtUtc) = 'integer' AND typeof(ExpiresAtUtc) = 'integer' AND ExpiresAtUtc > CreatedAtUtc");
+
+                            t.HasCheckConstraint("CK_Sessions_Revocation", "RevokedAtUtc IS NULL OR (typeof(RevokedAtUtc) = 'integer' AND RevokedAtUtc >= CreatedAtUtc)");
+                        });
+                });
+
             modelBuilder.Entity("BakedWithLove.Api.Data.Entities.Photo", b =>
                 {
                     b.Property<Guid>("Id")
@@ -505,6 +539,15 @@ namespace BakedWithLove.Api.Data.Migrations
                     b.HasKey("UserId", "LoginProvider", "Name");
 
                     b.ToTable("AspNetUserTokens", (string)null);
+                });
+
+            modelBuilder.Entity("BakedWithLove.Api.Data.Entities.AdministrativeSession", b =>
+                {
+                    b.HasOne("BakedWithLove.Api.Features.Authentication.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("BakedWithLove.Api.Data.Entities.ProductEntryRow", b =>

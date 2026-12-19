@@ -3,6 +3,7 @@ using System.Text.Json;
 using BakedWithLove.Api.Data;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -29,7 +30,7 @@ internal static class AuthenticationEndpoints
     }
 
     private static async Task<IResult> Login(HttpContext context, SignInManager<ApplicationUser> signIn,
-        IOptions<AntiforgeryOptions> options, IConfiguration configuration, EditorialSessionValidator validator)
+        IOptions<AntiforgeryOptions> options, IConfiguration configuration)
     {
         if (!context.Request.HasJsonContentType())
             return Error(400, "invalid_request");
@@ -61,12 +62,14 @@ internal static class AuthenticationEndpoints
                 return Error(401, "unauthenticated");
 
             var principal = await signIn.CreateUserPrincipalAsync(user);
-            if (!await validator.IsCurrentAsync(principal, context.RequestAborted))
-                return Error(401, "unauthenticated");
             await context.SignInAsync(IdentityConstants.ApplicationScheme, principal,
                 new AuthenticationProperties { IsPersistent = false });
             DeleteAntiforgeryCookie(context, options.Value);
             return CurrentSession(principal);
+        }
+        catch (InvalidEditorialIdentityException)
+        {
+            return Error(401, "unauthenticated");
         }
         catch (Exception error) when (error is SqliteException or DbUpdateException)
         {
@@ -87,8 +90,14 @@ internal static class AuthenticationEndpoints
         return Results.Ok(new Session(id, permissions));
     }
 
-    private static async Task<IResult> Logout(HttpContext context, IOptions<AntiforgeryOptions> options)
+    private static async Task<IResult> Logout(HttpContext context, IOptions<AntiforgeryOptions> options,
+        EditorialSessions sessions, IOptionsMonitor<CookieAuthenticationOptions> cookies)
     {
+        var ticket = await context.AuthenticateAsync(EditorialAuthentication.Scheme);
+        var clock = cookies.Get(EditorialAuthentication.Scheme).TimeProvider!;
+        if (ticket.Properties?.ExpiresUtc is not { } expiry ||
+            !await sessions.RevokeAsync(context.User, expiry, clock, context.RequestAborted))
+            return Error(401, "unauthenticated");
         await context.SignOutAsync(IdentityConstants.ApplicationScheme);
         DeleteAntiforgeryCookie(context, options.Value);
         return Results.NoContent();

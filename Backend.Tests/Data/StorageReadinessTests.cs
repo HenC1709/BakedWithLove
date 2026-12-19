@@ -9,7 +9,7 @@ using Microsoft.Extensions.Configuration;
 
 namespace BakedWithLove.Api.Tests.Data;
 
-public sealed class StorageReadinessTests : IDisposable
+public sealed partial class StorageReadinessTests : IDisposable
 {
     private readonly DirectoryInfo directory = Directory.CreateTempSubdirectory("bwl-ready-");
     private string DatabasePath => Path.Combine(directory.FullName, "catalog.db");
@@ -79,6 +79,8 @@ public sealed class StorageReadinessTests : IDisposable
         await Check(client, false);
         using (var old = Open())
             Assert.Equal(CatalogSchema.Initial, Assert.Single(old.Database.GetAppliedMigrations()));
+        Migrate(CatalogSchema.Identity);
+        await Check(client, false);
         Migrate();
         await Check(client, true);
         using var alias = await client.GetAsync("/api/health/ready");
@@ -115,6 +117,19 @@ public sealed class StorageReadinessTests : IDisposable
         using var command = db.Database.GetDbConnection().CreateCommand();
         command.CommandText = mutation;
         command.ExecuteNonQuery();
+        await Check(client, false);
+    }
+
+    [Theory]
+    [InlineData("DROP TABLE AdministrativeSessions")]
+    [InlineData("ALTER TABLE AdministrativeSessions RENAME COLUMN RevokedAtUtc TO Missing")]
+    public async Task IncompleteSessionSchemaFailsReadinessOnly(string mutation)
+    {
+        Migrate();
+        using var db = Open();
+        db.Database.ExecuteSqlRaw(mutation);
+        await using var app = await StartServer();
+        using var client = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
         await Check(client, false);
     }
 

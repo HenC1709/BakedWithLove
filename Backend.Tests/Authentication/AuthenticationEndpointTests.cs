@@ -44,7 +44,7 @@ public sealed partial class DataProtectionTests
     }
 
     [Fact]
-    public async Task TlsLoginAndLogoutRequireNewTokensAndLeaveCopiedTicketUsableUntilExpiry()
+    public async Task TlsLoginAndLogoutRequireNewTokensAndRejectCopiedTicketImmediately()
     {
         using var certificate = LoopbackCertificate();
         await using var app = await StartAuthentication(certificate);
@@ -81,7 +81,8 @@ public sealed partial class DataProtectionTests
         await CheckProblem(previous, 400, "invalid_csrf");
         using var second = HttpsClient(app, certificate, copy);
         using var replay = await second.GetAsync("/api/auth/session");
-        await CheckSession(replay);
+        await CheckProblem(replay, 401, "unauthenticated");
+        copy.Add(origin, new Cookie(AuthCookie, auth.Value, "/") { Secure = true, HttpOnly = true });
         ticketClock.Now = ticketClock.Now.AddHours(8);
         using var expired = await second.GetAsync("/api/auth/session");
         await CheckProblem(expired, 401, "unauthenticated");

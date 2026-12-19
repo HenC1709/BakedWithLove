@@ -1,6 +1,6 @@
 # Diseño de datos aprobado · Sprint 6, tarea 6
 
-Diseño para S7–S10. S7 T06-A/B define el modelo EF y lo verifica en archivos SQLite temporales. T06-D aporta la migración inicial y T07-B incorpora AddAdministrativeIdentity. Ambas se verificaron en SQLite temporal. Aún no hay usuarios ni base comercial inicializada. Las 13 fichas de muestra y sus precios ilustrativos no se importarán a producción. Ver [operaciones acordadas](GESTION-CARTA.md) y [contratos](API-CONTRACTS.md).
+Diseño para S7–S10. S7 T06-A/B define el modelo EF y lo verifica en archivos SQLite temporales. T06-D aporta la migración inicial, T07-B incorpora AddAdministrativeIdentity y T07-E2.1 agrega [AddAdministrativeSessions](#sesiones-administrativas-t07-e21). Las tres se verificaron en SQLite temporal. Aún no hay usuarios ni base comercial inicializada. Las 13 fichas de muestra y sus precios ilustrativos no se importarán a producción. Ver [operaciones acordadas](GESTION-CARTA.md) y [contratos](API-CONTRACTS.md).
 
 ## Persistencia inicial
 
@@ -181,3 +181,13 @@ RETURNING Sequence;
 La clave única limita el resultado a una fila. El método exige transacción, rechaza cambios pendientes de SiteState y falla si falta la fila o se agota Int64. Consume el valor y recarga el estado rastreado, incluido el token original. El llamador registrará el resultado idempotente antes de confirmar. Ante cualquier fallo debe revertir y descartar el contexto. Las ediciones privadas y las repeticiones ya confirmadas omiten el incremento.
 
 Para lecturas públicas con varias consultas, abrir una transacción diferida de SQLite, asociarla a EF con UseTransaction y leer primero la secuencia. Leer el resto en la misma instantánea y cerrar la transacción antes de enviar la respuesta. [Pruebas de T06-E](../Backend.Tests/Data/PublicSequenceTests.cs) con WAL y conexiones independientes.
+
+## Sesiones administrativas T07-E2.1
+
+La migración [AddAdministrativeSessions](../Backend/Data/Migrations/20261219003742_AddAdministrativeSessions.cs) incorpora la tabla que E2.2 utiliza para guardar una fila por inicio de sesión. Id es la PK de texto con 64 caracteres hexadecimales en minúscula. RandomNumberGenerator genera los 256 bits aleatorios y la base comprueba el formato. UserId es una FK obligatoria a AspNetUsers.Id con borrado en cascada. Hay índices explícitos por UserId y ExpiresAtUtc.
+
+CreatedAtUtc y ExpiresAtUtc son segundos Unix enteros obligatorios, con vencimiento posterior a la creación. RevokedAtUtc admite NULL o un entero desde la creación. Conservar la revocación hasta el vencimiento original, salvo eliminación de la cuenta. La tabla no almacena cookies, contraseñas, sellos, huellas de dispositivos ni tokens antiforgery.
+
+[AdministrativeSessionCleanup](../Backend/Data/AdministrativeSessionCleanup.cs) se ejecuta en segundo plano al arrancar y 24 horas después de cada pasada. Abre únicamente un archivo existente en WAL, sin migrar. Usa un corte UTC fijo y borra solo filas con ExpiresAtUtc menor o igual al corte. Cada DELETE indexado confirma hasta 100 filas de forma independiente. Entre lotes espera 50 ms. Detiene la pasada después de diez lotes o al cumplirse cinco segundos antes de iniciar otro lote. El límite permite terminar la sentencia en curso. La espera por bloqueo es de un segundo. Ante contención o error de almacenamiento aplaza el resto hasta la siguiente pasada y registra un aviso sin datos sensibles. Puede quedar trabajo pendiente si se acumulan más de mil vencimientos por pasada.
+
+**Down destructivo.** Elimina sesiones y revocaciones. Reaplicar crea una tabla vacía. Antes de una reversión o recuperación, cerrar el acceso administrativo y respaldar los datos. Antes de reabrir, verificar el esquema y la versión, reconciliar cuentas y permisos, eliminar las sesiones restauradas, renovar los sellos de todas las cuentas y probar que se rechazan los tickets anteriores. Si falta evidencia, mantener el bloqueo. Ensayo operativo pendiente de S11.

@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
 
@@ -14,6 +15,8 @@ internal static class EditorialAuthentication
         var valid = int.TryParse(hours, out var value) && value > 0
             && value < (DateTimeOffset.MaxValue - DateTimeOffset.UtcNow).TotalHours;
         services.AddSingleton(new EditorialLifetime(valid ? TimeSpan.FromHours(value) : null));
+        services.AddScoped<EditorialSessions>();
+        services.AddSingleton<IAntiforgeryAdditionalDataProvider, SessionAntiforgery>();
         services.AddAuthentication(Scheme).AddCookie(Scheme, options =>
         {
             ConfigureCookie(options.Cookie, "__Host-BWL.Auth");
@@ -22,17 +25,8 @@ internal static class EditorialAuthentication
             options.ExpireTimeSpan = valid ? TimeSpan.FromHours(value) : TimeSpan.Zero;
             options.Events = new CookieAuthenticationEvents
             {
-                OnSigningIn = context =>
-                {
-                    var issued = context.Options.TimeProvider!.GetUtcNow();
-                    context.Properties.IssuedUtc = issued;
-                    context.Properties.ExpiresUtc = issued + context.Options.ExpireTimeSpan;
-                    context.Properties.AllowRefresh = false;
-                    context.Properties.IsPersistent = false;
-                    context.CookieOptions.Expires = null;
-                    context.CookieOptions.MaxAge = null;
-                    return Task.CompletedTask;
-                },
+                OnSigningIn = context => context.HttpContext.RequestServices
+                    .GetRequiredService<EditorialSessions>().StartAsync(context),
                 OnValidatePrincipal = EditorialSessionValidator.ValidateAsync,
                 OnRedirectToLogin = context => EditorialAccess.Problem(context.HttpContext, 401, "unauthenticated"),
                 OnRedirectToAccessDenied = context => EditorialAccess.Problem(context.HttpContext, 403, "forbidden"),
