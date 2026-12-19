@@ -80,8 +80,8 @@ El navegador accederá al panel y la API bajo el mismo origen HTTPS. No guardar 
 |---|---|
 | GET /api/auth/antiforgery | Obtener el token para la cabecera X-CSRF-TOKEN desde el editor. Renovar tras autenticar. |
 | POST /api/auth/login | Validar userName y password con Identity. Devolver 200 con userId y permissions o 401 genérico ante credenciales rechazadas. Sin registro público. Límite de intentos pendiente de T07-F. |
-| GET /api/auth/session | Identidad y capacidades del ticket o 401. Validación de permisos vigentes pendiente de T07-E. |
-| POST /api/auth/logout | Con identidad y CSRF válidos, eliminar ambas cookies y responder 204. La invalidación de copias del ticket sigue pendiente de T07-E. |
+| GET /api/auth/session | Identidad y capacidades verificadas contra SQLite. Sesión inválida o desactualizada devuelve 401. Si falla la consulta, devolver 503 y conservar la cookie. |
+| POST /api/auth/logout | Con identidad y CSRF válidos, eliminar ambas cookies y responder 204. La invalidación de copias del ticket sigue pendiente de T07-E2 y AUT-06. |
 
 Después de login y logout, descartar el token anterior y solicitar otro mediante GET /api/auth/antiforgery. El cliente debe esperar a que el navegador procese los cambios de cookies. El cierre en D2 solo afecta al navegador que recibió la respuesta. No se ha aprobado la revocación global.
 
@@ -89,7 +89,7 @@ Validar antifalsificación en operaciones de escritura, incluido inicio y cierre
 
 ## ARQ-02 · Revocación de sesiones y permisos
 
-**Implementación en S7, comprobaciones de escritura en S8 y gestión de sesión en React en S9.** Al desactivar una cuenta o reducir permisos, actualizar el sello de seguridad de Identity en la misma transacción. Validar cuenta habilitada, sello y permisos vigentes en cada petición privada, sin depender solo del vencimiento de la cookie ni de una validación periódica. Con un editor inicial, esta consulta adicional es asumible. Invalidar la autenticación obsoleta y limpiar la cookie. Verificar de nuevo la autorización dentro de la transacción de escritura antes de confirmar cambios. Si no se puede validar, denegar la operación.
+**Implementación en S7, comprobaciones de escritura en S8 y gestión de sesión en React en S9.** Al cambiar el estado de cuenta, conceder o retirar permisos o cambiar la contraseña, actualizar el sello de seguridad de Identity en la misma transacción. Validar cuenta habilitada, sello y permisos vigentes en cada petición privada con ticket, sin renovar su vencimiento. Una sesión obsoleta devuelve 401 unauthenticated y se elimina la cookie de autenticación. Una sesión vigente sin el permiso requerido devuelve 403 forbidden. Si SQLite impide comprobar la sesión, denegar con 503 authentication_unavailable sin eliminar la cookie. Verificar de nuevo la autorización dentro de la transacción de escritura antes de confirmar cambios.
 
 **Aceptación.** Abrir sesiones en teléfono y computador. Tras desactivar la cuenta, ambas reciben 401 en la siguiente petición privada. Tras retirar el permiso de publicar, las sesiones antiguas dejan de ser válidas y una sesión nueva sin ese permiso recibe 403 al publicar. Probar una escritura concurrente con la revocación. Ningún cambio puede confirmarse con permisos revocados previamente. La carta pública sigue accesible.
 

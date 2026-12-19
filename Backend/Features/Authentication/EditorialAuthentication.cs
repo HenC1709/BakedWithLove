@@ -33,13 +33,7 @@ internal static class EditorialAuthentication
                     context.CookieOptions.MaxAge = null;
                     return Task.CompletedTask;
                 },
-                OnValidatePrincipal = context =>
-                {
-                    if (context.Properties.ExpiresUtc is not { } expiry || expiry <= context.Options.TimeProvider!.GetUtcNow())
-                        context.RejectPrincipal();
-                    context.ShouldRenew = false;
-                    return Task.CompletedTask;
-                },
+                OnValidatePrincipal = EditorialSessionValidator.ValidateAsync,
                 OnRedirectToLogin = context => EditorialAccess.Problem(context.HttpContext, 401, "unauthenticated"),
                 OnRedirectToAccessDenied = context => EditorialAccess.Problem(context.HttpContext, 403, "forbidden"),
                 OnRedirectToReturnUrl = _ => Task.CompletedTask

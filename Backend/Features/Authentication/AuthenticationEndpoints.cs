@@ -29,7 +29,7 @@ internal static class AuthenticationEndpoints
     }
 
     private static async Task<IResult> Login(HttpContext context, SignInManager<ApplicationUser> signIn,
-        IOptions<AntiforgeryOptions> options, IConfiguration configuration)
+        IOptions<AntiforgeryOptions> options, IConfiguration configuration, EditorialSessionValidator validator)
     {
         if (!context.Request.HasJsonContentType())
             return Error(400, "invalid_request");
@@ -60,9 +60,13 @@ internal static class AuthenticationEndpoints
             if (!result.Succeeded)
                 return Error(401, "unauthenticated");
 
-            await signIn.SignInAsync(user, isPersistent: false);
+            var principal = await signIn.CreateUserPrincipalAsync(user);
+            if (!await validator.IsCurrentAsync(principal, context.RequestAborted))
+                return Error(401, "unauthenticated");
+            await context.SignInAsync(IdentityConstants.ApplicationScheme, principal,
+                new AuthenticationProperties { IsPersistent = false });
             DeleteAntiforgeryCookie(context, options.Value);
-            return CurrentSession(context.User);
+            return CurrentSession(principal);
         }
         catch (Exception error) when (error is SqliteException or DbUpdateException)
         {
@@ -78,7 +82,7 @@ internal static class AuthenticationEndpoints
 
         var permissions = principal.FindAll(EditorialIdentity.PermissionClaim)
             .Select(claim => claim.Value)
-            .Where(value => value is EditorialIdentity.Edit or EditorialIdentity.Publish or EditorialIdentity.Availability)
+            .Where(EditorialIdentity.IsPermission)
             .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
         return Results.Ok(new Session(id, permissions));
     }

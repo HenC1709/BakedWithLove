@@ -1,3 +1,11 @@
+## Evaluación técnica previa
+
+- Máximo ~60 líneas en el chat. Sin diagramas ni tablas de más de 5 filas.
+- Orden: dictamen (2 líneas) → decisiones que necesito de ti → riesgos nuevos → subtareas propuestas.
+- Alternativas: máximo 3 viñetas de pro/contra cada una y una recomendación.
+- Matriz de pruebas, archivos afectados y riesgos con ID van a docs/SPRINT-XX.md; en el chat solo el enlace y el conteo.
+- Si algo ya está en docs/, referenciarlo, no repetirlo.
+
 # BakedWithLove — Guía de trabajo para agentes
 
 ## 1. Contexto del proyecto

@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.Data.Sqlite;
 
 namespace BakedWithLove.Api.Features.Authentication;
 
@@ -43,7 +44,8 @@ internal static class EditorialAccess
             {
                 await next(context);
             }
-            catch (CryptographicException) when (!context.Response.HasStarted)
+            catch (Exception error) when (!context.Response.HasStarted
+                && error is CryptographicException or SqliteException or IOException or UnauthorizedAccessException)
             {
                 context.Response.Clear();
                 await Unavailable(context);
@@ -58,6 +60,11 @@ internal static class EditorialAccess
                 if (availability.State != PrivateProtectionState.Available)
                 {
                     await Unavailable(context);
+                    return;
+                }
+                if (context.Items.ContainsKey(typeof(EditorialSessionValidator)))
+                {
+                    await Problem(context, 401, "unauthenticated");
                     return;
                 }
                 var method = context.Request.Method;

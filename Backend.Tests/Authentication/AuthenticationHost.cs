@@ -8,6 +8,7 @@ using BakedWithLove.Api.Features.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -49,7 +50,8 @@ public sealed partial class DataProtectionTests
         { BaseAddress = new Uri(app.Urls.Single()) };
     }
 
-    private async Task<WebApplication> StartAuthentication(X509Certificate2 certificate, bool initialize = true)
+    private async Task<WebApplication> StartAuthentication(X509Certificate2 certificate, bool initialize = true,
+        Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor? interceptor = null)
     {
         var storage = Storage();
         if (initialize)
@@ -64,7 +66,12 @@ public sealed partial class DataProtectionTests
         builder.WebHost.ConfigureKestrel(server => server.ConfigureHttpsDefaults(tls => tls.ServerCertificate = certificate));
         builder.Logging.ClearProviders();
         builder.Services.AddEditorialDataProtection(storage);
-        builder.Services.AddDbContext<BakedWithLoveDbContext>(options => SqliteStorage.Configure(options, dbPath));
+        builder.Services.AddDbContext<BakedWithLoveDbContext>(options =>
+        {
+            SqliteStorage.Configure(options, dbPath);
+            if (interceptor != null)
+                options.AddInterceptors(interceptor);
+        });
         builder.Services.AddEditorialIdentity();
         builder.Services.AddEditorialAuthentication(builder.Configuration);
         builder.Services.PostConfigure<CookieAuthenticationOptions>(IdentityConstants.ApplicationScheme,
@@ -73,6 +80,8 @@ public sealed partial class DataProtectionTests
         app.UseEditorialAuthentication();
         app.MapHealthEndpoints();
         app.MapEditorialAuthentication();
+        foreach (var permission in new[] { EditorialIdentity.Edit, EditorialIdentity.Publish, EditorialIdentity.Availability })
+            app.MapGet("/api/admin/probe/" + permission, () => Results.NoContent()).RequireAuthorization(permission);
         if (initialize)
             await SeedSyntheticIdentity(app.Services);
         app.Urls.Add("https://127.0.0.1:0");

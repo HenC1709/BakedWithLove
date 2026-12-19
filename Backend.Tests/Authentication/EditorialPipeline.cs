@@ -1,5 +1,4 @@
 using System.Net;
-using System.Security.Claims;
 using System.Text.Json;
 using BakedWithLove.Api.Data;
 using BakedWithLove.Api.Features.Authentication;
@@ -76,10 +75,12 @@ public sealed partial class DataProtectionTests
         app.MapPost("/api/auth/test-write", () => Results.NoContent());
         app.MapGet("/api/admin/test-identity", () => Results.NoContent()).RequireAuthorization();
         app.MapGet("/api/admin/test-permission", () => Results.NoContent()).RequireAuthorization(EditorialIdentity.Publish);
-        app.MapPost("/api/auth/test-ticket", async (HttpContext context) =>
+        app.MapPost("/api/auth/test-ticket", async (HttpContext context, SignInManager<ApplicationUser> signIn) =>
         {
-            var claims = new[] { new Claim(ClaimTypes.NameIdentifier, "synthetic") };
-            var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, IdentityConstants.ApplicationScheme));
+            if (!File.Exists(host.Configuration["Storage:DatabasePath"]))
+                await SeedSyntheticIdentity(app.Services);
+            var user = await signIn.UserManager.FindByIdAsync("synthetic-id");
+            var principal = await signIn.CreateUserPrincipalAsync(user!);
             await context.SignInAsync(IdentityConstants.ApplicationScheme, principal, new AuthenticationProperties
             {
                 IsPersistent = true,

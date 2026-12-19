@@ -10,8 +10,12 @@ public static class EditorialIdentity
     public const string Publish = "publish";
     public const string Availability = "availability";
 
+    internal static bool IsPermission(string value) => value is Edit or Publish or Availability;
+
     public static void AddEditorialIdentity(this IServiceCollection services)
     {
+        services.AddScoped<EditorialSessionValidator>();
+        services.AddSingleton<EditorialSecurityChanges>();
         services.AddIdentityCore<ApplicationUser>()
             .AddEntityFrameworkStores<BakedWithLoveDbContext>()
             .AddSignInManager();
