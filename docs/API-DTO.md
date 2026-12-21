@@ -8,7 +8,7 @@ Toda consulta JSON pública de contenido devuelve revisionId, sequence y asOf en
 
 | Respuesta | Origen y forma |
 |---|---|
-| menu | SiteState y Revision aportan la versión. service resuelve la jornada. categories contiene pares id y name. products contiene las fichas incluidas en orden editorial, sin duplicarlas por franja. |
+| menu | SiteState y Revision aportan la versión. service resuelve la jornada. categories contiene pares id y name de las categorías presentes en la selección, en el orden del catálogo. Si no hay coincidencias, categories y products son arrays vacíos. products contiene las fichas incluidas en orden editorial, sin duplicarlas por franja. |
 | products[] | Product.id, ProductEntry y ProductSlot aportan id, name, description, category, priceCop, slots y photo. Availability aporta availability. El ejemplo completo figura en el catálogo de rutas. |
 | gallery | items ordenados por featured primero y posición después. Cada GalleryItem contiene id, photo, category, featured y, si existen, title, description y productId. Omitir enlaces a productos retirados ocultando la entrada vinculada. |
 | site | SiteContent aporta story y vision2030 como texto, location como texto confirmado o null, y services como lista de textos. milestones conserva el orden editorial de los hitos. channels incluye solo canales habilitados y verificados. |

@@ -2,7 +2,7 @@
 
 Desde T06-E, [Program.cs](../Backend/Program.cs) registra las [dos comprobaciones operativas](../Backend/Data/StorageReadiness.cs). Las demás operaciones y sus [DTO y reglas de intercambio](API-DTO.md) definen el contrato de desarrollo.
 
-S7 cubre disponibilidad interna y sesión. S8 implementará carta, horarios, revisiones y existencias. S9 conectará React. S10 incorporará fotos, galería y contenido institucional según presupuesto. Las rutas de administración de esta página llevan el prefijo /api/admin.
+S7 cubre disponibilidad interna y sesión. S8-T01 implementa la consulta pública de carta, horarios y existencias. Las escrituras de S8 siguen pendientes. S9 conectará React. S10 incorporará fotos, galería y contenido institucional según presupuesto. Las rutas de administración de esta página llevan el prefijo /api/admin.
 
 ## ARQ-07 · Vida y disponibilidad
 
@@ -23,6 +23,8 @@ Aplicar ARQ-03 del [modelo de datos](MODELO-DATOS.md). Menu, gallery y site devu
 | GET /api/gallery | Fotos públicas ordenadas, destacadas primero. Categorías sin contenido omitidas. Filtrar en React sobre ese conjunto. |
 | GET /api/site | Relato, hitos, visión, ubicación, canales públicos y servicios. El horario se obtiene de menu para no duplicar reglas. |
 | GET /api/photos/{id}/{size} | Derivado autorizado para una referencia pública. Tamaños de miniatura y ampliación acordados. No aceptar rutas de disco del cliente. |
+
+S8-T01 devuelve `Cache-Control: no-store` en éxito y error de menu. Solo se admite un valor literal de `slot`. Un valor vacío, repetido o inválido devuelve 400 `invalid_request`. Sin publicación válida o si falla el almacenamiento se devuelve 503 `publication_unavailable`. La ruta es independiente de la sesión administrativa. Ver [evidencia local](SPRINT-08.md#implementación-y-validación-local).
 
 La primera consulta de React pedirá la carta completa. Para unas 45 fichas evita una llamada en cada pulsación. La API determina la fecha, la apertura y la franja oficial. El cliente conserva el filtro manual y usa las asignaciones recibidas para presentar los resultados. Al recuperar visibilidad o llegar a nextChangeAt se actualiza el servicio, sin sustituir una elección manual. Revalidar también los datos de inventario periódicamente mientras la carta esté visible. Acordar el intervalo en S9 según el desfase aceptable.
 

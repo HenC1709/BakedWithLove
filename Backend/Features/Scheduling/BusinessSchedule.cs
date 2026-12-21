@@ -77,9 +77,11 @@ public sealed class BusinessSchedule
             new(DayOfWeek.Saturday, "08:00", "20:00")
         ], "11:30", "15:00", exceptions ?? []);
 
-    public ServiceState Evaluate(TimeProvider clock)
+    public ServiceState Evaluate(TimeProvider clock) => Evaluate(clock.GetUtcNow());
+
+    public ServiceState Evaluate(DateTimeOffset instant)
     {
-        var local = TimeZoneInfo.ConvertTime(clock.GetUtcNow(), Bogota);
+        var local = TimeZoneInfo.ConvertTime(instant, Bogota);
         var date = DateOnly.FromDateTime(local.DateTime);
         var time = TimeOnly.FromDateTime(local.DateTime);
         var today = exceptions.GetValueOrDefault(date, week[date.DayOfWeek]);

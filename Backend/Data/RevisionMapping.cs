@@ -85,20 +85,25 @@ public static class RevisionMapping
         foreach (var result in entries)
         {
             var e = result.Entry;
-            var product = new ProductEntry(e.ProductId, e.Name, e.Description, e.Category, e.PriceCop, slots[e.ProductId])
-            {
-                PhotoId = e.PhotoId,
-                Alt = e.Alt,
-                Ingredients = e.Ingredients,
-                Allergens = e.Allergens,
-                Vegetarian = e.Vegetarian,
-                Vegan = e.Vegan
-            };
-            var item = new DraftItem(product, e.Visibility, e.InitialAvailability);
+            var item = ToItem(e, slots[e.ProductId]);
             item.Validate(result.HasStock);
             items.Add(item);
         }
         return new MenuDraft(id, row.BaseRevisionId, row.RestoredFromId, row.DraftVersion, items);
+    }
+
+    internal static DraftItem ToItem(ProductEntryRow e, IEnumerable<TimeSlot> slots)
+    {
+        var product = new ProductEntry(e.ProductId, e.Name, e.Description, e.Category, e.PriceCop, slots)
+        {
+            PhotoId = e.PhotoId,
+            Alt = e.Alt,
+            Ingredients = e.Ingredients,
+            Allergens = e.Allergens,
+            Vegetarian = e.Vegetarian,
+            Vegan = e.Vegan
+        };
+        return new DraftItem(product, e.Visibility, e.InitialAvailability);
     }
 
     public static BusinessSchedule ReadSchedule(this BakedWithLoveDbContext db, Guid id)
@@ -108,8 +113,11 @@ public static class RevisionMapping
             .OrderBy(d => d.Weekday);
         var exceptions = db.Set<SpecialDay>().AsNoTracking().Where(d => EF.Property<Guid>(d, "RevisionId") == id)
             .OrderBy(d => d.LocalDate);
-        return new BusinessSchedule(week, FormatTime(row.MiddayStarts), FormatTime(row.AfternoonStarts), exceptions);
+        return ToSchedule(row, week, exceptions);
     }
+
+    internal static BusinessSchedule ToSchedule(Revision row, IEnumerable<WeeklyDay> week, IEnumerable<SpecialDay> exceptions) =>
+        new(week, FormatTime(row.MiddayStarts), FormatTime(row.AfternoonStarts), exceptions);
 
     private static string FormatTime(int minutes) =>
         TimeOnly.FromTimeSpan(TimeSpan.FromMinutes(minutes)).ToString("HH:mm", CultureInfo.InvariantCulture);

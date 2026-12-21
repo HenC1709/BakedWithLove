@@ -4,6 +4,8 @@ using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using BakedWithLove.Api.Data;
+using BakedWithLove.Api.Features.Catalog;
+using BakedWithLove.Api.Tests.Catalog;
 using BakedWithLove.Api.Features.Authentication;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -98,6 +100,7 @@ public sealed partial class DataProtectionTests
         var app = builder.Build();
         app.UseEditorialAuthentication();
         app.MapHealthEndpoints();
+        app.MapPublicMenu();
         app.MapEditorialAuthentication();
         foreach (var permission in new[] { EditorialIdentity.Edit, EditorialIdentity.Publish, EditorialIdentity.Availability })
             app.MapGet("/api/admin/probe/" + permission, () => Results.NoContent()).RequireAuthorization(permission);
@@ -107,6 +110,27 @@ public sealed partial class DataProtectionTests
         await app.StartAsync();
         app.Services.GetRequiredService<KeyRingAvailability>().Refresh();
         return app;
+    }
+
+    [Fact]
+    public async Task PublicMenuIgnoresValidAdministrativeTicket()
+    {
+        using var certificate = LoopbackCertificate();
+        var observer = new MenuBarrier();
+        await using var app = await StartAuthentication(certificate, interceptor: observer);
+        await using var scope = app.Services.CreateAsyncScope();
+        await MenuData.Seed(scope.ServiceProvider.GetRequiredService<BakedWithLoveDbContext>());
+        var cookies = new CookieContainer();
+        using var client = HttpsClient(app, certificate, cookies);
+        using var login = await Submit(client, await RequestToken(client));
+        await CheckSession(login);
+        Assert.NotNull(cookies.GetCookies(client.BaseAddress!)[AuthCookie]);
+        observer.Queries.Clear();
+        using var response = await client.GetAsync("/api/menu");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.False(response.Headers.Contains("Set-Cookie"));
+        Assert.Contains(observer.Queries, sql => sql.Contains("SiteState"));
+        Assert.DoesNotContain(observer.Queries, sql => sql.Contains("AspNet") || sql.Contains("AdministrativeSessions"));
     }
 
     private static async Task SeedSyntheticIdentity(IServiceProvider services)
