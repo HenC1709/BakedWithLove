@@ -2,7 +2,7 @@
 
 Desde T06-E, [Program.cs](../Backend/Program.cs) registra las [dos comprobaciones operativas](../Backend/Data/StorageReadiness.cs). Las demás operaciones y sus [DTO y reglas de intercambio](API-DTO.md) definen el contrato de desarrollo.
 
-S7 cubre disponibilidad interna y sesión. S8-T01 implementa la consulta pública de carta, horarios y existencias. S8-T02-B incorpora GET y POST /api/admin/draft y POST /api/admin/draft/discard con la infraestructura de T06 y T02-A. Las demás escrituras y GET /api/admin/operations/{id} continúan sin registrarse. S9 conectará React. S10 incorporará fotos, galería y contenido institucional según presupuesto. Las rutas de administración de esta página llevan el prefijo /api/admin.
+S7 cubre disponibilidad interna y sesión. S8-T01 implementa la consulta pública de carta, horarios y existencias. S8-T02-B incorpora GET y POST /api/admin/draft y POST /api/admin/draft/discard con la infraestructura de T06 y T02-A. S8-T02-C habilita el alta y el reemplazo de fichas y el reemplazo del horario privado. Las demás escrituras y GET /api/admin/operations/{id} continúan sin registrarse. S9 conectará React. S10 incorporará fotos, galería y contenido institucional según presupuesto. Las rutas de administración de esta página llevan el prefijo /api/admin.
 
 ## ARQ-07 · Vida y disponibilidad
 
@@ -114,10 +114,10 @@ Rutas relativas a **/api/admin**. La API genera identificadores. Las mutaciones 
 | GET /draft | 200 con borrador activo, baseRevisionId, draftVersion, productos y horario en una instantánea de solo lectura. Sin borrador, 404 not_found. |
 | POST /draft | 201 con draftId, draftVersion y baseRevisionId. T02 parte de la publicación vigente. Sin publicación, carta vacía, versión 0 y BusinessSchedule.Regular(). Restauración con sourceRevisionId reservada a T07. Si ya existe un borrador, 409 draft_conflict para una intención nueva. |
 | POST /draft/discard | 204 sin cuerpo. Comprobar draftId y draftVersion bajo reserva. Un borrador inexistente, distinto u obsoleto devuelve 409 draft_conflict. Mantener intacta la publicación. |
-| POST /draft/products | Alta con draftVersion, ficha e initialAvailability explícita según ARQ-01. Devolver productId y nueva versión. |
-| PUT /draft/products/{id} | Reemplazar datos editoriales y franjas, con initialAvailability solo para altas nunca publicadas. |
+| POST /draft/products | Alta con draftVersion, ficha e initialAvailability explícita según ARQ-01. 201 con draftId, productId y nueva draftVersion. |
+| PUT /draft/products/{id} | Reemplazar datos editoriales y franjas, con initialAvailability solo para altas nunca publicadas. 200 con draftId y draftVersion. 404 not_found si el id no pertenece al borrador. |
 | PATCH /draft/products/{id}/visibility | T04. Marcar included o retired en borrador. La reaparición exige publicar. |
-| PUT /draft/schedule | Reemplazar semana y lista de excepciones validadas. |
+| PUT /draft/schedule | Reemplazar semana, cortes y lista de excepciones. 200 con draftId y draftVersion. Las inconsistencias comerciales devuelven 422 invalid_schedule con errores por ruta. |
 | PUT /draft/gallery | S10. Guardar orden, títulos, descripciones, destacados y referencias a fotos validadas. |
 | PUT /draft/site | S10. Guardar historia, visión y canales visibles u ocultos. Sujeto a estimación editorial. |
 | POST /photos | Recibir multipart, validar y devolver referencia privada a la foto preparada. |

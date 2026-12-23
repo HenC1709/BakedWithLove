@@ -6,7 +6,7 @@ using BakedWithLove.Api.Features.Scheduling;
 
 namespace BakedWithLove.Api.Features.Publishing;
 
-internal static class DraftEndpoints
+internal static partial class DraftEndpoints
 {
     private sealed record Create(Guid OperationId);
     private sealed record Discard(Guid OperationId, Guid DraftId, long DraftVersion);
@@ -25,6 +25,9 @@ internal static class DraftEndpoints
         draft.MapGet("", (HttpContext http, OperationJournal journal) => journal.ReadDraftAsync(http));
         draft.MapPost("", (HttpContext http, OperationJournal journal) => WriteAsync(http, journal, false));
         draft.MapPost("/discard", (HttpContext http, OperationJournal journal) => WriteAsync(http, journal, true));
+        draft.MapPost("/products", (HttpContext http, OperationJournal journal) => EditProduct(http, journal, null));
+        draft.MapPut("/products/{id}", (HttpContext http, OperationJournal journal, string id) => EditProduct(http, journal, id));
+        draft.MapPut("/schedule", EditSchedule);
     }
 
     private static async Task<IResult> WriteAsync(HttpContext http, OperationJournal journal, bool discard)
