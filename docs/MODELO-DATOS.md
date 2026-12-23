@@ -129,7 +129,7 @@ El [contexto](../Backend/Data/BakedWithLoveDbContext.cs) aplica configuraciones 
 | SpecialDays | (RevisionId, LocalDate), fecha ISO válida. Horas como en WeeklyDays. Cierre sin horas o modificación explícita con cortes válidos. | Revisions CASCADE. |
 | Photos | Id GUID. StorageKey único y no vacío, formato no vacío, tamaño y dimensiones positivos, Validated booleano. | Sin padre. Se comparte por referencia. El contenido del archivo no se guarda en SQLite. |
 
-CASCADE elimina únicamente partes propiedad de la revisión o ficha al descartar un borrador desvinculado. RESTRICT impide eliminar identidades compartidas mientras tengan dependientes. En las FK opcionales ClientNoAction genera NO ACTION y evita que EF limpie las referencias rastreadas antes del DELETE. Ninguna relación usa SET NULL. El servicio deberá retirar expresamente el puntero al borrador dentro de la transacción antes de descartarlo o sellarlo.
+CASCADE elimina únicamente partes propiedad de la revisión o ficha al descartar un borrador desvinculado. RESTRICT impide eliminar identidades compartidas mientras tengan dependientes. En las FK opcionales ClientNoAction genera NO ACTION y evita que EF limpie las referencias rastreadas antes del DELETE. Ninguna relación usa SET NULL. El servicio retira expresamente el puntero al borrador dentro de la transacción antes de descartarlo o sellarlo.
 
 ### Separación del dominio
 
@@ -180,7 +180,11 @@ La protección actual bloquea también la purga de publicaciones antiguas. Una c
 
 ### PER-05 · Incremento atómico
 
-T06-E incorpora [IncrementPublicSequence](../Backend/Data/PublicSequence.cs). Desde S8-T06-C [OperationJournal](../Backend/Features/Operations/OperationJournal.cs) reserva la escritura antes de autorizar, consultar el registro idempotente y comparar las versiones. Calcula la secuencia prevista bajo esa reserva para construir el resultado y las referencias del lote. Guarda modificación y registro con SaveChangesAsync para que EF ordene las FK. Después ejecuta una sola vez por publicación, lote o reversión la siguiente operación y verifica el valor devuelto antes de confirmar en la misma conexión y transacción. Las ediciones privadas y los reintentos no incrementan la secuencia.
+T06-E incorpora [IncrementPublicSequence](../Backend/Data/PublicSequence.cs). Desde S8-T06-C [OperationJournal](../Backend/Features/Operations/OperationJournal.cs) reserva la escritura antes de autorizar, consultar el registro idempotente y comparar las versiones. Calcula la secuencia prevista bajo esa reserva para construir el resultado y las referencias del lote. Guarda los cambios y el registro dentro de una misma transacción. Después ejecuta una sola vez por publicación, lote o reversión la siguiente operación y verifica el valor devuelto antes de confirmar en la misma conexión y transacción. Las ediciones privadas y los reintentos no incrementan la secuencia.
+
+**Sellado de S8-T03-B.** Tras validar y preparar, el journal guarda tres veces antes de incrementar la secuencia. El primer guardado materializa las altas de Availability, aplica a las fichas del borrador la limpieza de InitialAvailability y deja DraftRevisionId en null. El segundo establece AuthorId del publicador y PublishedAtUtc en la misma Revision, conservando Id, DraftVersion, BaseRevisionId y RestoredFromId. El tercero mueve PublishedRevisionId y guarda el recibo con la secuencia prevista. Los triggers exigen que la revisión ya no esté vinculada como borrador al sellarla y que esté sellada al hacerla pública. Solo después del incremento comprobado y de verificar el vencimiento se confirma la transacción. Un fallo revierte también los guardados previos.
+
+La preparación consulta las existencias actuales sin rastrearlas para modificación. Se conservan su estado y StockVersion. Si una supuesta alta tiene una ficha publicada anterior, la operación se detiene para evitar reconstruir existencias históricas ausentes como si fueran nuevas.
 
 ```sql
 UPDATE SiteState

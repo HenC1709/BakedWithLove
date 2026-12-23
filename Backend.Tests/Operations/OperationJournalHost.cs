@@ -18,12 +18,20 @@ namespace BakedWithLove.Api.Tests.Authentication;
 
 public sealed partial class DataProtectionTests
 {
-    private sealed class OperationProbe : DbTransactionInterceptor
+    private sealed class OperationProbe : DbTransactionInterceptor, ISaveChangesInterceptor
     {
         internal TaskCompletionSource? Started;
         internal Func<Task>? BeforeCommit;
         internal Func<Task>? BeforeBegin;
         internal Func<Task>? AfterBegin;
+        internal Func<DbContext, Task>? AfterSave;
+
+        public async ValueTask<int> SavedChangesAsync(SaveChangesCompletedEventData data, int result,
+            CancellationToken cancellationToken = default)
+        {
+            if (AfterSave is { } inspect) await inspect(data.Context!);
+            return result;
+        }
 
         public override async ValueTask<DbTransaction> TransactionStartedAsync(
             DbConnection connection, TransactionEndEventData eventData, DbTransaction result,
@@ -69,7 +77,8 @@ public sealed partial class DataProtectionTests
         internal string Path => $"/api/admin/operations/{Id}";
         internal HttpClient NewClient() => HttpsClient(App, certificate, new CookieContainer());
 
-        internal async Task Start(DataProtectionTests owner, bool catalog = false, bool lifecycle = false)
+        internal async Task Start(DataProtectionTests owner, bool catalog = false, bool lifecycle = false,
+            bool publisher = false)
         {
             App = await owner.StartAuthentication(certificate, interceptor: Probe,
                 operationClock: () => ResultClock ?? clock, testRoutes: app =>
@@ -85,6 +94,11 @@ public sealed partial class DataProtectionTests
                 WHEN NEW.Id GLOB 'D06D0000-*'
                 BEGIN INSERT INTO SyntheticEffects VALUES (NULL); END;
                 """);
+            if (publisher && !catalog)
+            {
+                var changes = App.Services.GetRequiredService<EditorialSecurityChanges>();
+                Assert.True((await changes.SetPermissionAsync(Account, "publish", true, default)).Succeeded);
+            }
             if (catalog)
             {
                 var changes = App.Services.GetRequiredService<EditorialSecurityChanges>();
@@ -119,7 +133,6 @@ public sealed partial class DataProtectionTests
             {
                 "discard" => "draft.discard",
                 "edit" => "schedule.replace",
-                "publish" => "publication.create",
                 "batch" or "batchPause" or "batchRollback" or "earlyCommit" => "availability.batch",
                 "undo" => "availability.undo",
                 _ => "draft.create"
@@ -155,7 +168,6 @@ public sealed partial class DataProtectionTests
                 {
                     "availability.batch" or "availability.undo" =>
                         OperationSuccess.Batch(Guid.NewGuid(), RevisionId, next!.Value, []),
-                    "publication.create" => OperationSuccess.Publication(DraftId, next!.Value),
                     "draft.discard" => OperationSuccess.NoContent(),
                     "schedule.replace" => OperationSuccess.Draft(DraftId, checked(content.GetProperty("draftVersion").GetInt64() + 1)),
                     _ => OperationSuccess.CreatedDraft(Guid.NewGuid(), 0, null)

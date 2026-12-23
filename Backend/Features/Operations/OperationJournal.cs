@@ -37,6 +37,8 @@ internal sealed partial class OperationJournal(IServiceScopeFactory scopes,
     {
         var permission = OperationRequest.Permission(request?.Kind);
         if (id == Guid.Empty || request != null && permission == null) return Error(400, "invalid_request");
+        if (request?.Kind == "publication.create" && (change != null || draftChange != null))
+            return Error(400, "invalid_request");
 
         var token = context.RequestAborted;
         var ticket = await context.AuthenticateAsync(EditorialAuthentication.Scheme);
@@ -114,7 +116,13 @@ internal sealed partial class OperationJournal(IServiceScopeFactory scopes,
             long? next = request.Kind is "publication.create" or "availability.batch" or "availability.undo"
                 ? checked(state.Sequence + 1) : null;
             OperationSuccess success;
-            if (draftChange != null)
+            if (request.Kind == "publication.create")
+            {
+                var rejection = await SealPublicationAsync(db, state, request, author, token);
+                if (rejection != null) return rejection;
+                success = OperationSuccess.Publication(state.PublishedRevisionId!.Value, next!.Value);
+            }
+            else if (draftChange != null)
             {
                 var outcome = await StageDraftAsync(db, state, request, author, draftChange, token);
                 if (outcome.Error != null) return outcome.Error;

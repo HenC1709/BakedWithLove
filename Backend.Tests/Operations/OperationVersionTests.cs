@@ -64,17 +64,24 @@ public sealed partial class DataProtectionTests
         await CheckProblem(exists, 409, "draft_conflict");
         using var stale = await scenario.Post("edit", Draft(2, scenario.RevisionId));
         await CheckProblem(stale, 409, "draft_conflict");
-        using var unreviewed = await scenario.Post("publish", Draft(3, null));
-        await CheckProblem(unreviewed, 409, "revision_conflict");
-        using var wrongBase = await scenario.Post("publish", Draft(3, Guid.NewGuid()));
-        await CheckProblem(wrongBase, 409, "revision_conflict");
+        var unreviewed = await Publish(scenario, scenario.Id, scenario.DraftId, 3, null);
+        AssertPublicationError(unreviewed, 409, "revision_conflict");
+        var wrongBase = await Publish(scenario, scenario.Id, scenario.DraftId, 3, Guid.NewGuid());
+        AssertPublicationError(wrongBase, 409, "revision_conflict");
         await scenario.AssertRows(0, 7);
         using var edit = await scenario.Post("edit", Draft(3, scenario.RevisionId));
         Assert.Equal(HttpStatusCode.OK, edit.StatusCode);
         await scenario.AssertRows(1, 7);
-        using var published = await scenario.Post("publish", Draft(3, scenario.RevisionId), id: Guid.NewGuid());
-        Assert.Equal(HttpStatusCode.Created, published.StatusCode);
-        await scenario.AssertRows(2, 8);
+        var published = await Publish(scenario, Guid.NewGuid(), scenario.DraftId, 3, scenario.RevisionId);
+        Assert.Equal(201, published.Status);
+        await using var scope = scenario.App.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<BakedWithLoveDbContext>();
+        var state = await db.Set<SiteState>().SingleAsync();
+        Assert.Equal(2, await db.Set<Operation>().CountAsync());
+        Assert.Equal(1, await db.Database.SqlQueryRaw<int>("SELECT count(*) AS Value FROM SyntheticEffects").SingleAsync());
+        Assert.Equal(scenario.DraftId, state.PublishedRevisionId);
+        Assert.Null(state.DraftRevisionId);
+        Assert.Equal(8, state.Sequence);
     }
 
     [Fact]
