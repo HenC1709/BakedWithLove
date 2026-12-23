@@ -2,7 +2,7 @@
 
 Desde T06-E, [Program.cs](../Backend/Program.cs) registra las [dos comprobaciones operativas](../Backend/Data/StorageReadiness.cs). Las demás operaciones y sus [DTO y reglas de intercambio](API-DTO.md) definen el contrato de desarrollo.
 
-S7 cubre disponibilidad interna y sesión. S8-T01 implementa la consulta pública de carta, horarios y existencias. S8-T02-B incorpora GET y POST /api/admin/draft y POST /api/admin/draft/discard con la infraestructura de T06 y T02-A. S8-T02-C habilita el alta y el reemplazo de fichas y el reemplazo del horario privado. Las demás escrituras y GET /api/admin/operations/{id} continúan sin registrarse. S9 conectará React. S10 incorporará fotos, galería y contenido institucional según presupuesto. Las rutas de administración de esta página llevan el prefijo /api/admin.
+S7 cubre disponibilidad interna y sesión. S8-T01 implementa la consulta pública de carta, horarios y existencias. S8-T02-B incorpora GET y POST /api/admin/draft y POST /api/admin/draft/discard con la infraestructura de T06 y T02-A. S8-T02-C habilita el alta y el reemplazo de fichas y el reemplazo del horario privado. S8-T02-D habilita GET /api/admin/operations/{id}. Las demás escrituras continúan sin registrarse. S9 conectará React. S10 incorporará fotos, galería y contenido institucional según presupuesto. Las rutas de administración de esta página llevan el prefijo /api/admin.
 
 ## ARQ-07 · Vida y disponibilidad
 
@@ -128,7 +128,7 @@ Rutas relativas a **/api/admin**. La API genera identificadores. Las mutaciones 
 | GET /availability | Listar productos publicados con revisionId, nombre, disponibilidad y stockVersion. |
 | POST /availability/batches | Aplicar un lote íntegro con revisión y versiones esperadas. Devolver batchId y versiones resultantes. |
 | POST /availability/batches/{id}/undo | Deshacer el lote completo si sus versiones siguen vigentes. |
-| GET /operations/{id} | T02-D, aún sin habilitar. Consultar resultado de una operación del usuario autorizado. |
+| GET /operations/{id} | T02-D. Recuperar el resultado confirmado del autor con sesión y permiso original vigentes. 200 con el recibo, 404 si falta, es ajeno o venció. Consultar no renueva la vigencia. |
 
 Cada escritura sobre un borrador existente requiere su id y versión actual. Responder con la versión nueva. Antes de publicar, validar de nuevo la revisión base y todos los datos. Nombre, categoría, descripción, precio final en COP y al menos una franja son obligatorios para una ficha incluida. Nunca enviar el borrador completo para cambiar existencias.
 

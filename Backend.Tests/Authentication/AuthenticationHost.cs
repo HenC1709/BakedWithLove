@@ -70,7 +70,8 @@ public sealed partial class DataProtectionTests
 
     private async Task<WebApplication> StartAuthentication(X509Certificate2 certificate, bool initialize = true,
         Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor? interceptor = null,
-        string? trustedProxy = null, TimeProvider? windowClock = null, Action<WebApplication>? testRoutes = null)
+        string? trustedProxy = null, TimeProvider? windowClock = null, Action<WebApplication>? testRoutes = null,
+        Func<TimeProvider>? operationClock = null)
     {
         var storage = Storage();
         if (initialize)
@@ -95,7 +96,10 @@ public sealed partial class DataProtectionTests
         });
         builder.Services.AddEditorialIdentity();
         builder.Services.AddSingleton(TimeProvider.System);
-        builder.Services.AddScoped<OperationJournal>();
+        if (operationClock == null)
+            builder.Services.AddScoped<OperationJournal>();
+        else
+            builder.Services.AddScoped(sp => ActivatorUtilities.CreateInstance<OperationJournal>(sp, operationClock()));
         builder.Services.AddEditorialAuthentication(builder.Configuration);
         if (windowClock != null)
             builder.Services.AddSingleton(_ => new LoginWindows(windowClock));
@@ -107,6 +111,7 @@ public sealed partial class DataProtectionTests
         app.MapPublicMenu();
         app.MapEditorialAuthentication();
         app.MapDraftLifecycle();
+        app.MapOperationRecovery();
         testRoutes?.Invoke(app);
         foreach (var permission in new[] { EditorialIdentity.Edit, EditorialIdentity.Publish, EditorialIdentity.Availability })
             app.MapGet("/api/admin/probe/" + permission, () => Results.NoContent()).RequireAuthorization(permission);

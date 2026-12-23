@@ -35,6 +35,14 @@ public sealed partial class DataProtectionTests
         await scenario.SeedDraft();
         using var second = await scenario.Post("discard", client: other);
         Assert.Equal(HttpStatusCode.NoContent, second.StatusCode);
+        using var otherRead = await other.GetAsync(scenario.Path);
+        var otherReceipt = await DraftBody(otherRead);
+        Assert.Equal(204, otherReceipt.GetProperty("status").GetInt32());
+        Assert.Equal(System.Text.Json.JsonValueKind.Null, otherReceipt.GetProperty("result").ValueKind);
+        using var authorRead = await scenario.Client.GetAsync(scenario.Path);
+        var authorReceipt = await DraftBody(authorRead);
+        Assert.Equal(201, authorReceipt.GetProperty("status").GetInt32());
+        Assert.Equal(await first.Content.ReadAsStringAsync(), authorReceipt.GetProperty("result").GetRawText());
         using var replay = await scenario.Post();
         Assert.Equal(await first.Content.ReadAsStringAsync(), await replay.Content.ReadAsStringAsync());
         await scenario.AssertRows(2);

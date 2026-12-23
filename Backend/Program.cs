@@ -43,4 +43,5 @@ app.MapHealthEndpoints();
 app.MapPublicMenu();
 app.MapEditorialAuthentication();
 app.MapDraftLifecycle();
+app.MapOperationRecovery();
 app.Run();

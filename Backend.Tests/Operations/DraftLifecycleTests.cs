@@ -100,7 +100,10 @@ public sealed partial class DataProtectionTests
         using var old = await scenario.Client.PostAsJsonAsync(DiscardPath, discard with { operationId = Guid.NewGuid() });
         await CheckProblem(old, 409, "draft_conflict");
         using var recovery = await scenario.Client.GetAsync(scenario.Path);
-        Assert.Equal(HttpStatusCode.NotFound, recovery.StatusCode);
+        var recovered = await DraftBody(recovery);
+        Assert.Equal(receipt.GetRawText(), recovered.GetProperty("result").GetRawText());
+        using var unknown = await scenario.Client.GetAsync($"/api/admin/operations/{Guid.NewGuid()}");
+        await CheckProblem(unknown, 404, "not_found");
         await using var scope = scenario.App.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<BakedWithLoveDbContext>();
         Assert.Equal(nextId, (await db.Set<SiteState>().SingleAsync()).DraftRevisionId);

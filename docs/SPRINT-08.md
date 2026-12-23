@@ -68,14 +68,14 @@ Numeración asignada según el orden temático del contexto de continuidad. Segu
 
 | ID | Riesgo | Control pendiente y evidencia esperada |
 |---|---|---|
-| SEG-30 | Escritura o divulgación tras revocación | Abierto. T06-C aportó ocho combinaciones sintéticas. T02-B incorpora [evidencia para crear y descartar](#s8-t02-b--ciclo-de-vida-del-borrador) con ambos órdenes y cuatro revocaciones. T02-C aporta [36 casos de los tres escritores de edición](#s8-t02-c--edición-de-productos-y-horarios). Pendientes los demás escritores y la recuperación HTTP. |
+| SEG-30 | Escritura o divulgación tras revocación | Abierto. T06-C aportó ocho combinaciones sintéticas. T02-B incorpora [evidencia para crear y descartar](#s8-t02-b--ciclo-de-vida-del-borrador) con ambos órdenes y cuatro revocaciones. T02-C aporta [36 casos de los tres escritores de edición](#s8-t02-c--edición-de-productos-y-horarios). T02-D verifica la [recuperación HTTP](#s8-t02-d--recuperación-y-consolidación) frente a cuatro revocaciones en ambos órdenes. Pendientes los escritores futuros. |
 | SEG-52 | Publicar contenido distinto del revisado o exponer borradores | T01 excluye borradores. T06-C compara borrador y base revisada. Pendiente validar publicación real, puntero, altas y secuencia en una sola confirmación. |
-| SEG-53 | Sobrescritura o divulgación de un resultado tras revocación | T06-C comprobó ambos órdenes frente a cuatro revocaciones y conflictos de versiones entre dispositivos. T02-C verifica edit, ambos órdenes de revocación y la exclusión entre productos y horario. SEG-30 sigue abierto. El caso de retroceso del reloj quedó reproducido y corregido en D. |
+| SEG-53 | Sobrescritura o divulgación de un resultado tras revocación | T06-C comprobó ambos órdenes frente a cuatro revocaciones y conflictos de versiones entre dispositivos. T02-C verifica edit, ambos órdenes de revocación y la exclusión entre productos y horario. T02-D comprueba el permiso original y el aislamiento por autor en el GET comercial. SEG-30 sigue abierto. El caso de retroceso del reloj quedó reproducido y corregido en D. |
 | SEG-54 | Reiniciar existencias o aplicar cambios parciales a retirados | T02-C conserva existencias y visibilidad, y rechaza stock operativo en el DTO. Pendiente validar elegibilidad y versiones del lote completo. Probar restauración y cambio de día |
-| SEG-55 | Reintento duplicado, cambio de intención o reutilización de clave vencida | T06-B/C verificaron respuesta perdida, equivalencia, incompatibilidad y marcas. Repetir tras cambios posteriores conservó el resultado sin avanzar sequence. La confirmación anticipada quedó impedida dentro del delegado en D. T02-C verifica repetición por escritor y conflictos si cambia la intención o el recurso. Quedan los demás comandos y la recuperación HTTP. |
-| SEG-56 | Mezclar revisión, secuencia, horario o stock de distintos commits | Lector validado en T01. En T06-C efecto sintético, registro y sequence se confirmaron o revirtieron juntos. T02-C acredita la integración de sus tres escritores, el rollback y la secuencia pública intacta. Pendientes los demás escritores. |
+| SEG-55 | Reintento duplicado, cambio de intención o reutilización de clave vencida | T06-B/C verificaron respuesta perdida, equivalencia, incompatibilidad y marcas. Repetir tras cambios posteriores conservó el resultado sin avanzar sequence. La confirmación anticipada quedó impedida dentro del delegado en D. T02-C verifica repetición por escritor y conflictos si cambia la intención o el recurso. T02-D coteja los cinco resultados originales, repetidos y recuperados después de descartar y recrear. Pendientes los comandos futuros. |
+| SEG-56 | Mezclar revisión, secuencia, horario o stock de distintos commits | Lector validado en T01. En T06-C efecto sintético, registro y sequence se confirmaron o revirtieron juntos. T02-C acredita la integración de sus tres escritores, el rollback y la secuencia pública intacta. T02-D verifica que una operación revertida no devuelve recibo y que la lectura no altera la base. Pendientes los demás escritores. |
 | SEG-57 | Reversión de lote que pisa cambios posteriores | T06-A exige reversión directa única y T06-C compara revisión, visibilidad y versiones resultantes. Pendiente demostrar reversión comercial íntegra o rechazo sin cambios |
-| SEG-58 | Pérdida prematura de referencias o crecimiento acumulativo | ARQ-06 conserva marcas y lotes. T06-C verificó límites por pasada, contención y recuperación posterior. Pendientes en S11 capacidad, recuperación de copias y conciliación de marcas perdidas o recuperadas. |
+| SEG-58 | Pérdida prematura de referencias o crecimiento acumulativo | ARQ-06 conserva marcas y lotes. T06-C verificó límites por pasada, contención y recuperación posterior. T02-D acredita el límite de siete días y la marca tras limpiar un descarte real en SQLite temporal. Pendientes en S11 capacidad, recuperación de copias y conciliación de marcas perdidas o recuperadas. |
 
 ## Implementación y validación local
 
@@ -317,7 +317,7 @@ Sin cambios en el índice. Stash 78ceefb preservado.
 
 1. T02 cubre productos y horarios. El cambio de visibilidad corresponde a T04, la restauración a T07 y la galería y el sitio a S10.
 2. Sin publicación previa, el primer borrador parte de una carta vacía, DraftVersion 0 y BusinessSchedule.Regular(). Cuando hay publicación se conserva su horario y contenido.
-3. GET /api/admin/operations/{id} autorizado para T02-D, con autor y permiso original vigentes. Sigue sin registrarse.
+3. GET /api/admin/operations/{id} autorizado para T02-D, con autor y permiso original vigentes. Habilitado en dicha fase.
 4. [API-DTO](API-DTO.md#L57) omite gallery y site hasta S10.
 
 División aprobada. T02-A aprobado técnicamente en local con 594/594. Autorización posterior exclusiva para T02-B. T02-B comprende el ciclo de vida privado, T02-C la edición y validación y T02-D la recuperación y validación integral. La estimación inicial de 32 escenarios corresponde a la tarea completa.
@@ -405,4 +405,43 @@ No hay escritor HTTP comercial ni implementación de los DTO de entrada. La sele
 
 **Regresión local.** 675/675, las 627 anteriores y 48 nuevas. `dotnet build Backend.Tests -c Release --no-restore` sin errores ni advertencias. `dotnet test Backend.Tests -c Release --no-build` con 514 xUnit sin omisiones. `dotnet format` con --verify-no-changes y --no-restore en ambos proyectos correcto. Desde Frontend pasaron lint, test:unit (41 Vitest), build (TypeScript y Vite) y test:e2e (120 Playwright Chromium). Sin cambios de código frontend. `git diff --check` sin errores, con aviso LF a CRLF para DraftEndpoints.cs. Sin fallos funcionales observados. La comprobación estática incluyó la revisión de los manejadores y de los tres archivos nuevos.
 
-**Estado.** T02-C terminada en local, pendiente aprobación técnica. Sin cambios de esquema, dependencias ni operaciones de escritura en Git. CI remota, Linux, operación real y consolidación de T02-D pendientes. No se habilitó la recuperación por GET.
+**Estado.** T02-C aprobada técnicamente en local con 675/675 y confirmada en `41de168`. Sin cambios de esquema ni dependencias. La recuperación por GET quedó reservada para T02-D.
+
+## S8-T02-D · Recuperación y consolidación
+
+**Alcance autorizado.** HEAD inicial `41de168`, rama `feature/sprint-08-catalog-api`, árbol limpio y stash `78ceefb`. T02-D añade únicamente GET /api/admin/operations/{id}. T02-A aporta las capacidades restringidas, T02-B el ciclo de vida y T02-C los editores. Se conservan las matrices anteriores y se añade evidencia del camino de recuperación común.
+
+### Integración y archivos
+
+- [Program](../Backend/Program.cs) registra [OperationEndpoints](../Backend/Features/Operations/OperationEndpoints.cs). La ruta privada exige autenticación, acepta el UUID en formato D y delega en [RecoverAsync](../Backend/Features/Operations/OperationJournal.cs). Se conserva el permiso original de cada tipo de comando. El servidor no recibe un autor alternativo ni consulta la versión actual. El GET usa la reserva transaccional aprobada para ordenar la consulta y las revocaciones. Puede esperar por el escritor activo. No ejecuta cambios, renovaciones ni limpieza.
+- [AuthenticationHost](../Backend.Tests/Authentication/AuthenticationHost.cs) y [OperationJournalHost](../Backend.Tests/Operations/OperationJournalHost.cs) usan la misma ruta que la aplicación. El reloj de las operaciones se inyecta en el host de prueba, manteniendo las comprobaciones de vencimiento exacto de T06-D. Se eliminó el mapeo duplicado que antes solo existía en las pruebas.
+- [DraftLifecycleTests](../Backend.Tests/Operations/DraftLifecycleTests.cs) comprobaba el 404 previo a habilitar la ruta. Ahora compara el recibo histórico y conserva el 404 con una clave desconocida. [OperationRecoveryTests](../Backend.Tests/Operations/OperationRecoveryTests.cs) comprueba los dos resultados distintos obtenidos por autores con la misma clave. Los comandos de ese caso son sintéticos y se consultan mediante el GET comercial.
+- [DraftRecoveryTests](../Backend.Tests/Operations/DraftRecoveryTests.cs) incorpora las pruebas siguientes. Actualizados [API-CONTRACTS](API-CONTRACTS.md#L131), [API-DTO](API-DTO.md#L62), [ARQUITECTURA](ARQUITECTURA.md#integración-obligatoria-de-escritores-comerciales-de-s8) y este sprint. Once archivos en total.
+
+### Correspondencia de los cinco escritores
+
+Una misma prueba encadena las cinco escrituras sobre una publicación sintética, descarta el borrador y crea otro. Dos días después según el reloj de operaciones, compara cada estado y cuerpo original con la repetición y con el GET. Cada GET responde 200 con exactamente operationId, status y result.
+
+| Comando | Estado original y repetido | Resultado histórico |
+|---|---:|---|
+| POST draft | 201 | Identidad del borrador anterior, versión 0 y base publicada |
+| POST draft/products | 201 | Identidad de la ficha nueva, borrador y versión 1 |
+| PUT draft/products/{id} | 200 | Borrador y versión 2 |
+| PUT draft/schedule | 200 | Borrador y versión 3 |
+| POST draft/discard | 204 | Repetición sin cuerpo y result nulo en GET |
+
+Una conexión independiente abierta durante todo el bloque obtiene el mismo PRAGMA data_version antes y después de las cinco consultas y repeticiones. Se verifican los siete recibos esperados, el único borrador nuevo en versión 0, la misma publicación, Sequence 7 y las existencias operativas. Esta evidencia cubre ausencia de cambios confirmados en SQLite. El análisis del flujo de RecoverAsync confirma que el método retorna antes de preparar la escritura.
+
+### Matriz adicional de T02-D
+
+| Garantía | Casos nuevos | Evidencia |
+|---|---:|---|
+| Correspondencia histórica | 1 | Secuencia de cinco escritores descrita arriba con Kestrel HTTPS e Identity. |
+| Autorización concurrente | 8 | Revocación individual, retirada de edit, desactivación y rotación del sello en ambos órdenes. Si la revocación gana, 401 sin resultado. Si la reserva del GET gana, la revocación espera y la siguiente consulta recibe 401. Una sesión nueva sin edit recibe 403. |
+| Atomicidad y retención | 2 | GET concurrente con fallo antes de confirmar espera y recibe 404. Misma clave recuperable tras reintento confirmado. Descarte recuperable hasta un tick antes del séptimo día, 404 en el límite y después de limpiar, marca conservada y 409 al reutilizarla. |
+| Identificadores inválidos | 2 | Formato inválido y UUID vacío reciben 400 invalid_request. |
+| Recibo incompleto | 1 | Prueba unitaria de rechazo de un 201 almacenado sin resultado. |
+
+**Límites.** SEG-30 permanece abierto para los demás escritores. La recuperación de T02 está verificada en HTTP local con datos sintéticos y archivos SQLite temporales. Se simularon el tiempo y el fallo anterior a la confirmación. La prueba de respuesta perdida de T06 utiliza un comando sintético. No se cortó físicamente la red ni la alimentación durante los comandos comerciales. La recuperación desde respaldo, conciliación de marcas, CI remota, Linux y entorno operativo siguen pendientes. No se inició S8-T03.
+
+**Resultado local.** 689/689, las 675 anteriores y 14 nuevas. Los dos grupos focalizados pasaron con 18 y 14 casos respectivamente. Tras reforzar el aislamiento entre autores, `dotnet build Backend.Tests -c Release --no-restore` completó sin errores ni advertencias y `dotnet test Backend.Tests -c Release --no-build` pasó con 528 xUnit sin omisiones. Verificación de formato en ambos proyectos correcta. En Frontend pasaron lint, test:unit (41 Vitest), build TypeScript/Vite y test:e2e (120 Playwright Chromium). Revisión estática de las rutas y del diff sin errores. Git avisó de la futura conversión LF a CRLF en DraftLifecycleTests.cs. Sin incidencias funcionales ni desviaciones de alcance. T02-D implementada y validada en local, pendiente aprobación técnica expresa.

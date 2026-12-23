@@ -71,13 +71,12 @@ public sealed partial class DataProtectionTests
 
         internal async Task Start(DataProtectionTests owner, bool catalog = false, bool lifecycle = false)
         {
-            App = await owner.StartAuthentication(certificate, interceptor: Probe, testRoutes: app =>
-            {
-                if (lifecycle) return;
-                app.MapGet("/api/admin/operations/{id:guid}", (HttpContext http, Guid id) =>
-                    Journal(http).RecoverAsync(http, id)).RequireAuthorization();
-                app.MapPost("/api/admin/synthetic/{id:guid}", Execute).RequireAuthorization();
-            });
+            App = await owner.StartAuthentication(certificate, interceptor: Probe,
+                operationClock: () => ResultClock ?? clock, testRoutes: app =>
+                {
+                    if (lifecycle) return;
+                    app.MapPost("/api/admin/synthetic/{id:guid}", Execute).RequireAuthorization();
+                });
             await using var scope = App.Services.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<BakedWithLoveDbContext>();
             await db.Database.ExecuteSqlRawAsync("""
@@ -110,8 +109,8 @@ public sealed partial class DataProtectionTests
                 .ExecuteUpdateAsync(s => s.SetProperty(r => r.BaseRevisionId, RevisionId));
         }
 
-        private OperationJournal Journal(HttpContext http) =>
-            ActivatorUtilities.CreateInstance<OperationJournal>(http.RequestServices, ResultClock ?? clock);
+        private static OperationJournal Journal(HttpContext http) =>
+            http.RequestServices.GetRequiredService<OperationJournal>();
 
         private async Task<IResult> Execute(HttpContext http, Guid id)
         {
