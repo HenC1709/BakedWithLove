@@ -33,24 +33,7 @@ public static class RevisionMapping
         foreach (var item in draft.Items)
         {
             var product = item.Product;
-            db.Add(new ProductEntryRow
-            {
-                RevisionId = draft.Id,
-                ProductId = product.ProductId,
-                Position = position++,
-                Visibility = item.Visibility,
-                InitialAvailability = item.InitialAvailability,
-                Name = product.Name,
-                Description = product.Description,
-                Category = product.Category,
-                PriceCop = product.PriceCop,
-                PhotoId = product.PhotoId,
-                Alt = product.Alt,
-                Ingredients = product.Ingredients,
-                Allergens = product.Allergens,
-                Vegetarian = product.Vegetarian,
-                Vegan = product.Vegan
-            });
+            db.Add(ToRow(draft.Id, item, position++));
             foreach (var slot in product.Slots)
                 db.Add(new ProductSlot(draft.Id, product.ProductId, slot));
         }
@@ -62,6 +45,25 @@ public static class RevisionMapping
             db.Add(day with { }).Property<Guid>("RevisionId").CurrentValue = draft.Id;
         return row;
     }
+
+    internal static ProductEntryRow ToRow(Guid revisionId, DraftItem item, int position) => new()
+    {
+        RevisionId = revisionId,
+        ProductId = item.Product.ProductId,
+        Position = position,
+        Visibility = item.Visibility,
+        InitialAvailability = item.InitialAvailability,
+        Name = item.Product.Name,
+        Description = item.Product.Description,
+        Category = item.Product.Category,
+        PriceCop = item.Product.PriceCop,
+        PhotoId = item.Product.PhotoId,
+        Alt = item.Product.Alt,
+        Ingredients = item.Product.Ingredients,
+        Allergens = item.Product.Allergens,
+        Vegetarian = item.Product.Vegetarian,
+        Vegan = item.Product.Vegan
+    };
 
     public static MenuDraft ReadDraft(this BakedWithLoveDbContext db, Guid id) =>
         ReadSnapshot(db, id, published: false);

@@ -1,0 +1,55 @@
+using BakedWithLove.Api.Data;
+using BakedWithLove.Api.Data.Entities;
+using BakedWithLove.Api.Features.Authentication;
+using BakedWithLove.Api.Features.Publishing;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+
+namespace BakedWithLove.Api.Features.Operations;
+
+internal sealed partial class OperationJournal
+{
+    internal async Task<IResult> ReadDraftAsync(HttpContext context)
+    {
+        var token = context.RequestAborted;
+        var ticket = await context.AuthenticateAsync(EditorialAuthentication.Scheme);
+        var options = cookies.Get(EditorialAuthentication.Scheme);
+        if (!ticket.Succeeded || ticket.Principal is not { } principal || ticket.Properties?.ExpiresUtc is not { } expiry)
+            return Error(401, "unauthenticated");
+
+        await using var scope = scopes.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<BakedWithLoveDbContext>();
+        var validator = scope.ServiceProvider.GetRequiredService<EditorialSessionValidator>();
+        try
+        {
+            // La validación y todas las consultas ven la misma instantánea WAL sin reservar la escritura.
+            var connection = (SqliteConnection)db.Database.GetDbConnection();
+            connection.ConnectionString = new SqliteConnectionStringBuilder(connection.ConnectionString)
+            {
+                Mode = SqliteOpenMode.ReadOnly
+            }.ToString();
+            await db.Database.OpenConnectionAsync(token);
+            await using var transaction = connection.BeginTransaction(deferred: true);
+            await using var enlisted = await db.Database.UseTransactionAsync(transaction, token);
+            if (!await validator.IsCurrentAsync(principal, expiry, options.TimeProvider!, token))
+                return RejectSession(context, options);
+            if (!principal.HasClaim(EditorialIdentity.PermissionClaim, EditorialIdentity.Edit))
+                return Error(403, "forbidden");
+
+            var state = await db.Set<SiteState>().AsNoTracking().SingleAsync(s => s.Id == 1, token);
+            if (state.DraftRevisionId is not Guid id) return Error(404, "not_found");
+            if (id == Guid.Empty || id == state.PublishedRevisionId) return Unavailable();
+            var row = await db.Set<Revision>().AsNoTracking().SingleAsync(r => r.Id == id, token);
+            if (row.PublishedAtUtc != null) return Unavailable();
+            var snapshot = await SnapshotAsync(db, row, token);
+            if (expiry <= options.TimeProvider!.GetUtcNow()) return RejectSession(context, options);
+            return Results.Ok(DraftDto.From(snapshot));
+        }
+        catch (Exception error) when (error is SqliteException or IOException or UnauthorizedAccessException
+            or TimeoutException or InvalidOperationException or ArgumentException or FormatException or OverflowException)
+        {
+            return Unavailable();
+        }
+    }
+}

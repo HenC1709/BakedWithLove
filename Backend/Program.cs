@@ -1,6 +1,7 @@
 using BakedWithLove.Api.Data;
 using BakedWithLove.Api.Features.Catalog;
 using BakedWithLove.Api.Features.Operations;
+using BakedWithLove.Api.Features.Publishing;
 using BakedWithLove.Api.Features.Authentication;
 
 if (args.Any(RecoveryConsole.IsCommand))
@@ -41,4 +42,5 @@ app.UseEditorialAuthentication();
 app.MapHealthEndpoints();
 app.MapPublicMenu();
 app.MapEditorialAuthentication();
+app.MapDraftLifecycle();
 app.Run();

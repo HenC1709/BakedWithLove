@@ -68,7 +68,7 @@ Numeración asignada según el orden temático del contexto de continuidad. Segu
 
 | ID | Riesgo | Control pendiente y evidencia esperada |
 |---|---|---|
-| SEG-30 | Escritura o divulgación tras revocación | Abierto. Ocho combinaciones sintéticas correctas. Repetir por escritor y verificar que no haya caminos alternativos. |
+| SEG-30 | Escritura o divulgación tras revocación | Abierto. T06-C aportó ocho combinaciones sintéticas. T02-B incorpora [evidencia para crear y descartar](#s8-t02-b--ciclo-de-vida-del-borrador) con ambos órdenes y cuatro revocaciones. Pendientes los demás escritores y la recuperación HTTP. |
 | SEG-52 | Publicar contenido distinto del revisado o exponer borradores | T01 excluye borradores. T06-C compara borrador y base revisada. Pendiente validar publicación real, puntero, altas y secuencia en una sola confirmación. |
 | SEG-53 | Sobrescritura o divulgación de un resultado tras revocación | T06-C comprobó ambos órdenes frente a cuatro revocaciones y conflictos de versiones entre dispositivos. SEG-30 sigue abierto. El caso de retroceso del reloj quedó reproducido y corregido en D. |
 | SEG-54 | Reiniciar existencias o aplicar cambios parciales a retirados | Preservar Availability por producto, validar elegibilidad y versiones del lote completo. Probar restauración y cambio de día |
@@ -311,4 +311,67 @@ Sin cambios en el índice. Stash 78ceefb preservado.
 
 **Resultado final.** 584/584 pruebas locales. Se conservaron las 577 anteriores y se añadieron siete casos. Release sin errores ni advertencias, formato correcto en ambos proyectos, 423 xUnit sin omisiones, 41 Vitest, 120 Playwright Chromium, ESLint, TypeScript y Vite correctos. Modelo EF sin cambios pendientes. En una base nueva temporal, las cuatro migraciones existentes conservaron 20 triggers. integrity_check devolvió ok y foreign_key_check no encontró filas. La repetición completa de xUnit pasó tras ajustar la inyección del fallo de la prueba preexistente.
 
-**Estado.** Ambos hallazgos corregidos y validados localmente. Pendiente aprobación técnica definitiva. T02 no se inició.
+**Estado.** T06-D aprobado definitivamente por el Tech Lead con ambos hallazgos corregidos. HEAD verificado al comenzar T02-A, `1ada996`. SEG-30 permanece abierto.
+
+## S8-T02 · Evaluación aprobada
+
+1. T02 cubre productos y horarios. El cambio de visibilidad corresponde a T04, la restauración a T07 y la galería y el sitio a S10.
+2. Sin publicación previa, el primer borrador parte de una carta vacía, DraftVersion 0 y BusinessSchedule.Regular(). Cuando hay publicación se conserva su horario y contenido.
+3. GET /api/admin/operations/{id} autorizado para T02-D, con autor y permiso original vigentes. Sigue sin registrarse.
+4. [API-DTO](API-DTO.md#L57) omite gallery y site hasta S10.
+
+División aprobada. T02-A aprobado técnicamente en local con 594/594. Autorización posterior exclusiva para T02-B. T02-B comprende el ciclo de vida privado, T02-C la edición y validación y T02-D la recuperación y validación integral. La estimación inicial de 32 escenarios corresponde a la tarea completa.
+
+### T02-A · Integración transaccional
+
+La firma de T06-D permitía describir altas pero carecía de lectura consistente y cambios sobre claves existentes. La sobrecarga de [OperationJournal](../Backend/Features/Operations/OperationJournal.cs) comparte autorización, resolución idempotente, [precondiciones](../Backend/Features/Operations/OperationVersions.cs), persistencia y confirmación. El delegado anterior conserva sus dos parámetros y limita las altas sintéticas a Product en lugar de object. La [decisión de borrador](../Backend/Features/Operations/OperationJournal.Drafts.cs) se toma en memoria después de la reserva y sin acceso a EF. Se admite una sola decisión por operación. Una repetición resuelta no vuelve a invocar al delegado.
+
+El journal carga una revisión por su puntero, comprueba coherencia, entrega copias y conserva privadamente las filas rastreadas. Los rechazos vuelven sin guardar ni consumir la clave. [RevisionMapping](../Backend/Data/RevisionMapping.cs) comparte la conversión de ficha a fila. Se conservan sus lectores previos y se usan consultas asíncronas en la nueva ruta. La actualización conserva posición y visibilidad, calcula diferencias por franja y usa las claves de día o fecha de la revisión para el horario. [MenuDraft.NextVersion](../Backend/Features/Publishing/MenuDraft.cs) concentra el incremento comprobado. El descarte desvincula el puntero y elimina la revisión privada con sus dependientes. EF ordena ambos cambios en el mismo guardado. No se eliminan identidades compartidas.
+
+No hay escritor HTTP comercial ni implementación de los DTO de entrada. La selección del horario inicial por el futuro escritor, la correspondencia entre DTO, huella y decisión y la validación completa por campo siguen pendientes. Contratos actualizados en [API-CONTRACTS](API-CONTRACTS.md#L114), [API-DTO](API-DTO.md#L56) y [ARQ-02](ARQUITECTURA.md#integración-obligatoria-de-escritores-comerciales-de-s8).
+
+### Matriz de validación de T02-A
+
+[Diez casos nuevos](../Backend.Tests/Operations/DraftTransactionTests.cs) sobre el [host sintético](../Backend.Tests/Operations/OperationJournalHost.cs). Un caso de firma y nueve casos de integración con Kestrel HTTPS, Identity, datos sintéticos y SQLite físico temporal.
+
+| Garantía | Casos | Evidencia buscada |
+|---|---:|---|
+| Límite del delegado y reserva | 2 | Firma restringida y lectura conjunta de versión, ficha y cortes confirmados por otra conexión justo antes de adquirir la reserva. |
+| Altas e historial | 2 | Autor del ticket, recibo único y repetición. Descarte y nueva copia desde la publicación sin pérdida de productos, fotos ni semana histórica. |
+| Versión única y claves compuestas | 1 | Ediciones consecutivas de ficha y horario, conflicto obsoleto, alta, modificación y baja de excepciones y conservación de franjas de otras revisiones. |
+| Rechazos y coherencia | 3 | Rechazo con errores de campo y reutilización de clave sin crear stock, decisión incompatible o cambio de stock denegados y semana almacenada incompleta rechazada antes del delegado. |
+| Atomicidad | 2 | Otra conexión conserva la vista previa al commit y tras el fallo inducido, tanto al descartar como al reemplazar. Sin recibo, avance de versión ni pérdida del puntero. |
+
+**Incidencia de prueba.** La primera ejecución focalizada pasó 12 de 14 casos. Dos aserciones del delegado sintético localizaron una ficha por posición pese al empate intencionado y al identificador aleatorio de otra ficha. El host respondió 500. Tras seleccionar la identidad por ProductId pasaron los 14 casos, incluidos los siete de T06-D sin cambios. Se incorporaron después tres casos adicionales.
+
+**Riesgos.** SEG-30 continúa abierto. SEG-52, SEG-53, SEG-54, SEG-55, SEG-56 y SEG-58 conservan el seguimiento del [registro](#registro-de-riesgos--seguimiento). El límite de capacidades, la conservación de referencias y el rollback tienen evidencia sintética. Falta acreditar cada escritor real, incluidos ambos órdenes de revocación y la ausencia de vías alternativas. Sin nuevos identificadores.
+
+**Resultado local de T02-A.** 594/594, incluidas las 584 anteriores. `dotnet build Backend.Tests -c Release --no-restore` sin advertencias ni errores. `dotnet test Backend.Tests -c Release --no-build` completó 433 xUnit sin omisiones. Verificación de formato sin cambios en ambos proyectos y `git diff --check` correcto. Desde Frontend, `npm run test:unit` completó 41 Vitest, `npm run build` validó TypeScript y Vite, `npm run test:e2e -- --reporter=dot` completó 120 Playwright Chromium y `npm run lint` pasó. Sin cambios de código frontend. CI remota, Linux, infraestructura operativa y flujos comerciales reales pendientes. Sin migraciones nuevas ni uso de datos reales. Implementación local terminada, pendiente aprobación del Tech Lead.
+
+## S8-T02-B · Ciclo de vida del borrador
+
+**Alcance autorizado.** T02-A aprobado en local con 594/594. Sus cambios estaban en el árbol sobre HEAD `1ada996`. T02-B añade exclusivamente GET y POST /api/admin/draft y POST /api/admin/draft/discard. T02-C y T02-D siguen pendientes. No hay ruta comercial de recuperación. La recuperación en esta fase consiste en repetir el mismo comando con el mismo autor, permiso e intención.
+
+### Integración y archivos
+
+- [Program](../Backend/Program.cs) registra [DraftEndpoints](../Backend/Features/Publishing/DraftEndpoints.cs) bajo edit. Ambas escrituras pasan por validación antiforgery y el DTO estricto antes de ExecuteAsync. El servidor elige tipo y recurso. Para descartar, usa los mismos valores de id y versión en la huella y en las precondiciones. Para crear, usa el horario habitual únicamente sin publicación. La revisión estática de los tres manejadores no encontró contexto EF ni confirmación propia.
+- [Lectura del journal](../Backend/Features/Operations/OperationJournal.ReadDraft.cs), [instantánea compartida](../Backend/Features/Operations/OperationJournal.Drafts.cs) y [DTO privado](../Backend/Features/Publishing/DraftDto.cs). Conexión de solo lectura y transacción diferida para GET. El journal conserva los límites de escritura de T02-A. Se verifica la referencia a foto validada. Orden por posición e id, franjas por código de dominio, semana por día y excepciones por fecha. La salida omite datos de almacenamiento y existencias reales.
+- [Host HTTPS](../Backend.Tests/Authentication/AuthenticationHost.cs), [escenario](../Backend.Tests/Operations/OperationJournalHost.cs) y [ayuda de revocación](../Backend.Tests/Operations/OperationAuthorizationTests.cs). Las pruebas del ciclo usan los manejadores comerciales sin mapear los comandos sintéticos ni el GET de recuperación de T06. Documentación en [contratos](API-CONTRACTS.md#L114), [DTO](API-DTO.md#L56), [arquitectura](ARQUITECTURA.md#integración-obligatoria-de-escritores-comerciales-de-s8) y este sprint.
+
+### Matriz local de T02-B
+
+[Ciclo y DTO](../Backend.Tests/Operations/DraftLifecycleTests.cs) y [autorización y rollback](../Backend.Tests/Operations/DraftAuthorizationTests.cs). Una prueba unitaria y 32 casos de integración en Kestrel HTTPS con Identity, SQLite temporal y datos sintéticos.
+
+| Garantía | Casos | Comprobación |
+|---|---:|---|
+| Representación y ciclo | 4 | DTO con precio pendiente y elección inicial. Primera carta, 404, versión obsoleta, nueva identidad, reproducción 201 y 204 después de cambios, claves incompatibles. Clonación con excepción, fotos, fichas retiradas, historial, orden y existencias. Entradas incompletas, ambiguas o de T07. |
+| Concurrencia | 2 | Pausa de GET durante la lectura de franjas, descarte confirmado en otra conexión y lectura posterior 404. Dos sesiones creadoras con claves distintas y una sola revisión, un recibo y un conflicto. |
+| Acceso y atomicidad | 3 | Sesión, edit y antiforgery. Fallo inyectado antes de confirmar cada escritor, comprobación mediante otro contexto y reintento de la misma clave. |
+| Revocación primero | 16 | Dos escritores por cuatro revocaciones por dos situaciones independientes, intención nueva válida y repetición de éxito previo. |
+| Escritor primero | 8 | Dos escritores por cuatro revocaciones con espera antes de la confirmación, posterior denegación de repetición y lectura. |
+
+**SEG-30 abierto.** Se comprueban revocación individual, retirada de edit, desactivación y rotación del sello. Si se revoca después del middleware y antes de la reserva, se exige 401 sin revelar el resultado. Si el escritor ya tiene la reserva, el revocador debe esperar y se comprueba el único recibo con la identidad del comando, su estado, el puntero y la secuencia pública intacta. Pendientes los demás escritores y la recuperación de T02-D. Sin nuevos identificadores de riesgo.
+
+**Incidencias.** La primera ejecución de seis casos tuvo un fallo de preparación. El auxiliar de datos intentó insertar una nueva revisión antes de descartar el borrador de muestra y SQLite rechazó la segunda DraftKey. Se ordenó la preparación para descartar primero mediante HTTP, sin alterar la restricción ni las aserciones. Pasaron los 25 casos focalizados de la siguiente ejecución. Se separaron las revocaciones de intenciones nuevas y repeticiones para evitar que un conflicto previo invalidara la intención nueva. El verificador de formato señaló dos saltos de línea en el auxiliar de envío. Se corrigieron y la verificación posterior pasó.
+
+**Resultado local.** 627/627, las 594 previas y 33 nuevas. `dotnet build Backend.Tests -c Release --no-restore` sin errores ni advertencias y `dotnet test Backend.Tests -c Release --no-build` con 466 xUnit correctas y cero omisiones. Durante esa ejecución solo se aplicó el ajuste de espacios indicado en el auxiliar de pruebas. Formato verificado en ambos proyectos y `git diff --check` correcto. Desde Frontend, ESLint y build TypeScript/Vite correctos, 41 Vitest y 120 Playwright Chromium correctas. Sin cambios del frontend. La recuperación se probó por repetición HTTP, sin simular un corte físico de red en estas rutas. No se usaron bases reales. CI remota, Linux y operación en infraestructura final pendientes. T02-B terminada en local, pendiente aprobación técnica.

@@ -13,21 +13,27 @@ using Microsoft.Extensions.Options;
 
 namespace BakedWithLove.Api.Features.Operations;
 
-internal sealed class OperationJournal(IServiceScopeFactory scopes,
+internal sealed partial class OperationJournal(IServiceScopeFactory scopes,
     IOptions<IdentityOptions> identity, IOptionsMonitor<CookieAuthenticationOptions> cookies, TimeProvider clock)
 {
     private const long LifetimeSeconds = 7 * 24 * 60 * 60;
 
-    internal delegate Task<(OperationSuccess Result, object[] Additions)> Change(long? nextSequence,
+    internal delegate Task<(OperationSuccess Result, Product[] Additions)> Change(long? nextSequence,
         CancellationToken cancellation);
 
     internal Task<IResult> ExecuteAsync(HttpContext context, OperationRequest request, Change change) =>
-        RunAsync(context, request.OperationId, request, change);
+        RunAsync(context, request.OperationId, request, change, null);
+
+    internal delegate DraftDecision DraftChange(DraftSnapshot? snapshot);
+
+    internal Task<IResult> ExecuteAsync(HttpContext context, OperationRequest request, DraftChange change) =>
+        RunAsync(context, request.OperationId, request, null, change);
 
     internal Task<IResult> RecoverAsync(HttpContext context, Guid operationId) =>
-        RunAsync(context, operationId, null, null);
+        RunAsync(context, operationId, null, null, null);
 
-    private async Task<IResult> RunAsync(HttpContext context, Guid id, OperationRequest? request, Change? change)
+    private async Task<IResult> RunAsync(HttpContext context, Guid id, OperationRequest? request, Change? change,
+        DraftChange? draftChange)
     {
         var permission = OperationRequest.Permission(request?.Kind);
         if (id == Guid.Empty || request != null && permission == null) return Error(400, "invalid_request");
@@ -40,7 +46,7 @@ internal sealed class OperationJournal(IServiceScopeFactory scopes,
             || principal.FindFirstValue(identity.Value.ClaimsIdentity.UserIdClaimType) is not { } author)
             return Error(401, "unauthenticated");
 
-        // El contexto de la operación pertenece a un ámbito privado. El delegado solo describe altas.
+        // Ningún delegado recibe el contexto privado ni controla la confirmación.
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<BakedWithLoveDbContext>();
         var validator = scope.ServiceProvider.GetRequiredService<EditorialSessionValidator>();
@@ -99,7 +105,7 @@ internal sealed class OperationJournal(IServiceScopeFactory scopes,
                     ? OperationSuccess.FromStored(row).Replay() : Conflict();
             }
 
-            var state = await db.Set<SiteState>().AsNoTracking().SingleOrDefaultAsync(s => s.Id == 1, token);
+            var state = await db.Set<SiteState>().SingleOrDefaultAsync(s => s.Id == 1, token);
             if (state == null || state.Sequence < 0) return Unavailable();
             var failure = await OperationVersions.CheckAsync(db, state, request, token);
             if (failure != null) return failure;
@@ -107,8 +113,19 @@ internal sealed class OperationJournal(IServiceScopeFactory scopes,
             // La reserva es local. Solo se avanza el contador tras guardar los cambios del delegado.
             long? next = request.Kind is "publication.create" or "availability.batch" or "availability.undo"
                 ? checked(state.Sequence + 1) : null;
-            var (success, additions) = await change!(next, token);
-            db.AddRange(additions);
+            OperationSuccess success;
+            if (draftChange != null)
+            {
+                var outcome = await StageDraftAsync(db, state, request, author, draftChange, token);
+                if (outcome.Error != null) return outcome.Error;
+                success = outcome.Success!;
+            }
+            else
+            {
+                var result = await change!(next, token);
+                db.AddRange(result.Additions);
+                success = result.Result;
+            }
             // EF ordena el alta de la operación antes de los lotes que la referencien.
             var confirmed = clock.GetUtcNow().ToUnixTimeSeconds();
             db.Add(new Operation

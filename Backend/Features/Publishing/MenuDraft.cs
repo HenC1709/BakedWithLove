@@ -54,7 +54,9 @@ public sealed class MenuDraft
             throw new ArgumentException("La disponibilidad pertenece a otro producto.", nameof(existing));
         item.Validate(existing is not null);
 
-        DraftVersion = checked(DraftVersion + 1);
+        DraftVersion = NextVersion(DraftVersion);
         items[item.Product.ProductId] = item;
     }
+
+    internal static long NextVersion(long current) => checked(current + 1);
 }

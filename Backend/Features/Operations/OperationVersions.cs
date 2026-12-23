@@ -29,7 +29,7 @@ internal static class OperationVersions
         if (!Id(body, "draftId", out var draftId) || !Version(body, "draftVersion", out var expected))
             return Error(400, "invalid_request");
         if (draftId != state.DraftRevisionId) return Error(409, "draft_conflict");
-        var draft = await db.Set<Revision>().AsNoTracking().SingleOrDefaultAsync(r => r.Id == draftId, token);
+        var draft = await db.Set<Revision>().SingleOrDefaultAsync(r => r.Id == draftId, token);
         if (draft == null || draft.PublishedAtUtc != null || draft.DraftVersion != expected)
             return Error(409, "draft_conflict");
         if (request.Kind != "publication.create") return null;

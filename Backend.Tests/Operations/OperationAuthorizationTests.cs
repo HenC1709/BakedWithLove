@@ -22,7 +22,7 @@ public sealed partial class DataProtectionTests
             }
         });
 
-    private async Task RevokeOperationAccess(OperationScenario scenario, string method)
+    private async Task RevokeOperationAccess(OperationScenario scenario, string method, string permission = "availability")
     {
         var services = scenario.App.Services;
         var changes = services.GetRequiredService<EditorialSecurityChanges>();
@@ -36,7 +36,7 @@ public sealed partial class DataProtectionTests
                 Assert.True(await sessions.RevokeAsync(ticket.Principal, ticket.Properties.ExpiresUtc!.Value, ticketClock, default));
                 break;
             case "permission":
-                Assert.True((await changes.SetPermissionAsync(Account, "availability", false, default)).Succeeded);
+                Assert.True((await changes.SetPermissionAsync(Account, permission, false, default)).Succeeded);
                 break;
             case "inactive":
                 Assert.True((await changes.SetActiveAsync(Account, false, default)).Succeeded);

@@ -5,6 +5,8 @@ using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using BakedWithLove.Api.Data;
 using BakedWithLove.Api.Features.Catalog;
+using BakedWithLove.Api.Features.Operations;
+using BakedWithLove.Api.Features.Publishing;
 using BakedWithLove.Api.Tests.Catalog;
 using BakedWithLove.Api.Features.Authentication;
 using Microsoft.AspNetCore.Authentication;
@@ -92,6 +94,8 @@ public sealed partial class DataProtectionTests
                 options.AddInterceptors(interceptor);
         });
         builder.Services.AddEditorialIdentity();
+        builder.Services.AddSingleton(TimeProvider.System);
+        builder.Services.AddScoped<OperationJournal>();
         builder.Services.AddEditorialAuthentication(builder.Configuration);
         if (windowClock != null)
             builder.Services.AddSingleton(_ => new LoginWindows(windowClock));
@@ -102,6 +106,7 @@ public sealed partial class DataProtectionTests
         app.MapHealthEndpoints();
         app.MapPublicMenu();
         app.MapEditorialAuthentication();
+        app.MapDraftLifecycle();
         testRoutes?.Invoke(app);
         foreach (var permission in new[] { EditorialIdentity.Edit, EditorialIdentity.Publish, EditorialIdentity.Availability })
             app.MapGet("/api/admin/probe/" + permission, () => Results.NoContent()).RequireAuthorization(permission);

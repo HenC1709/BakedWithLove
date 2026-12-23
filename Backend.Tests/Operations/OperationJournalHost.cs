@@ -56,6 +56,7 @@ public sealed partial class DataProtectionTests
         private readonly X509Certificate2 certificate = LoopbackCertificate();
         private readonly TicketClock clock = new();
         internal TimeProvider? ResultClock { get; set; }
+        internal OperationJournal.DraftChange? DraftProbe { get; set; }
         internal readonly OperationProbe Probe = new();
         internal readonly CookieContainer Cookies = new();
         internal readonly TaskCompletionSource FirstSaved = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -68,10 +69,11 @@ public sealed partial class DataProtectionTests
         internal string Path => $"/api/admin/operations/{Id}";
         internal HttpClient NewClient() => HttpsClient(App, certificate, new CookieContainer());
 
-        internal async Task Start(DataProtectionTests owner, bool catalog = false)
+        internal async Task Start(DataProtectionTests owner, bool catalog = false, bool lifecycle = false)
         {
             App = await owner.StartAuthentication(certificate, interceptor: Probe, testRoutes: app =>
             {
+                if (lifecycle) return;
                 app.MapGet("/api/admin/operations/{id:guid}", (HttpContext http, Guid id) =>
                     Journal(http).RecoverAsync(http, id)).RequireAuthorization();
                 app.MapPost("/api/admin/synthetic/{id:guid}", Execute).RequireAuthorization();
@@ -124,6 +126,12 @@ public sealed partial class DataProtectionTests
                 _ => "draft.create"
             };
             var content = await http.Request.ReadFromJsonAsync<JsonElement>(http.RequestAborted);
+            if (DraftProbe is { } probe)
+            {
+                var target = http.Request.Query["batch"].ToString();
+                var command = new OperationRequest(id, mode, target.Length == 0 ? "synthetic" : target, content);
+                return await Journal(http).ExecuteAsync(http, command, probe);
+            }
             var resource = kind == "availability.undo" ? http.Request.Query["batch"].ToString() : "synthetic";
             var request = new OperationRequest(id, kind, resource, content);
             var result = await Journal(http).ExecuteAsync(http, request, async (next, token) =>
