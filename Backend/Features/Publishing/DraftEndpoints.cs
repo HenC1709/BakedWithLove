@@ -23,6 +23,7 @@ internal static partial class DraftEndpoints
     {
         var draft = app.MapGroup("/api/admin/draft").RequireAuthorization(EditorialIdentity.Edit);
         draft.MapGet("", (HttpContext http, OperationJournal journal) => journal.ReadDraftAsync(http));
+        draft.MapGet("/preview", (HttpContext http, OperationJournal journal) => journal.ReadDraftAsync(http, preview: true));
         draft.MapPost("", (HttpContext http, OperationJournal journal) => WriteAsync(http, journal, false));
         draft.MapPost("/discard", (HttpContext http, OperationJournal journal) => WriteAsync(http, journal, true));
         draft.MapPost("/products", (HttpContext http, OperationJournal journal) => EditProduct(http, journal, null));

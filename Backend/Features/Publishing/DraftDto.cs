@@ -7,7 +7,7 @@ using static System.Text.Json.Serialization.JsonIgnoreCondition;
 
 namespace BakedWithLove.Api.Features.Publishing;
 
-internal sealed record DraftDto(Guid DraftId, long DraftVersion, Guid? BaseRevisionId,
+internal sealed partial record DraftDto(Guid DraftId, long DraftVersion, Guid? BaseRevisionId,
     DraftProduct[] Products, DraftSchedule Schedule)
 {
     internal static DraftDto From(DraftSnapshot snapshot)

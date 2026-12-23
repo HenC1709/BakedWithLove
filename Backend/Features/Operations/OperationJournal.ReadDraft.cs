@@ -10,7 +10,7 @@ namespace BakedWithLove.Api.Features.Operations;
 
 internal sealed partial class OperationJournal
 {
-    internal async Task<IResult> ReadDraftAsync(HttpContext context)
+    internal async Task<IResult> ReadDraftAsync(HttpContext context, bool preview = false)
     {
         var token = context.RequestAborted;
         var ticket = await context.AuthenticateAsync(EditorialAuthentication.Scheme);
@@ -42,9 +42,17 @@ internal sealed partial class OperationJournal
             if (id == Guid.Empty || id == state.PublishedRevisionId) return Unavailable();
             var row = await db.Set<Revision>().AsNoTracking().SingleAsync(r => r.Id == id, token);
             if (row.PublishedAtUtc != null) return Unavailable();
-            var snapshot = await SnapshotAsync(db, row, token);
+            var draft = DraftDto.From(await SnapshotAsync(db, row, token));
+            DraftDto? baseline = null;
+            if (preview && row.BaseRevisionId is Guid baseId)
+            {
+                var source = await db.Set<Revision>().AsNoTracking().SingleAsync(r => r.Id == baseId, token);
+                if (source.PublishedAtUtc == null) return Unavailable();
+                baseline = DraftDto.From(await SnapshotAsync(db, source, token));
+            }
+            var result = preview ? Results.Ok(draft.Preview(baseline)) : Results.Ok(draft);
             if (expiry <= options.TimeProvider!.GetUtcNow()) return RejectSession(context, options);
-            return Results.Ok(DraftDto.From(snapshot));
+            return result;
         }
         catch (Exception error) when (error is SqliteException or IOException or UnauthorizedAccessException
             or TimeoutException or InvalidOperationException or ArgumentException or FormatException or OverflowException)

@@ -2,7 +2,7 @@
 
 Desde T06-E, [Program.cs](../Backend/Program.cs) registra las [dos comprobaciones operativas](../Backend/Data/StorageReadiness.cs). Las demás operaciones y sus [DTO y reglas de intercambio](API-DTO.md) definen el contrato de desarrollo.
 
-S7 cubre disponibilidad interna y sesión. S8-T01 implementa la consulta pública de carta, horarios y existencias. S8-T02-B incorpora GET y POST /api/admin/draft y POST /api/admin/draft/discard con la infraestructura de T06 y T02-A. S8-T02-C habilita el alta y el reemplazo de fichas y el reemplazo del horario privado. S8-T02-D habilita GET /api/admin/operations/{id}. Las demás escrituras continúan sin registrarse. S9 conectará React. S10 incorporará fotos, galería y contenido institucional según presupuesto. Las rutas de administración de esta página llevan el prefijo /api/admin.
+S7 cubre disponibilidad interna y sesión. S8-T01 implementa la consulta pública de carta, horarios y existencias. S8-T02-B incorpora GET y POST /api/admin/draft y POST /api/admin/draft/discard con la infraestructura de T06 y T02-A. S8-T02-C habilita el alta y el reemplazo de fichas y el reemplazo del horario privado. S8-T02-D habilita GET /api/admin/operations/{id}. S8-T03-A habilita GET /api/admin/draft/preview. Las demás escrituras continúan sin registrarse. S9 conectará React. S10 incorporará fotos, galería y contenido institucional según presupuesto. Las rutas de administración de esta página llevan el prefijo /api/admin.
 
 ## ARQ-07 · Vida y disponibilidad
 
@@ -122,9 +122,9 @@ Rutas relativas a **/api/admin**. La API genera identificadores. Las mutaciones 
 | PUT /draft/site | S10. Guardar historia, visión y canales visibles u ocultos. Sujeto a estimación editorial. |
 | POST /photos | Recibir multipart, validar y devolver referencia privada a la foto preparada. |
 | GET /photos/{id}/{size} | Servir para revisión una foto autorizada del borrador sin habilitar su ruta pública. |
-| GET /draft/preview | Vista previa privada, diferencias, baseRevisionId y draftVersion revisadas. |
-| POST /publications | Publicar únicamente la base y versión revisadas. Devolver nueva revisión y secuencia. |
-| GET /publications | Historial de revisiones recuperables, autor y fecha. |
+| GET /draft/preview | Requiere edit. 200 con el borrador, su identidad, versión, base y diferencias. Admite cartas vacías, borradores sin cambios y fichas con precio pendiente. Sin borrador activo, 404 not_found. |
+| POST /publications | Pendiente. Publicar únicamente la base y versión revisadas, sin exigir comprobante de vista previa. Rechazar cartas vacías y publicaciones sin diferencias editoriales. Registrar como autor a quien confirma. Devolver nueva revisión y secuencia. |
+| GET /publications | T07. Historial de revisiones recuperables, autor y fecha. |
 | GET /availability | Listar productos publicados con revisionId, nombre, disponibilidad y stockVersion. |
 | POST /availability/batches | Aplicar un lote íntegro con revisión y versiones esperadas. Devolver batchId y versiones resultantes. |
 | POST /availability/batches/{id}/undo | Deshacer el lote completo si sus versiones siguen vigentes. |
