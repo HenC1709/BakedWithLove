@@ -84,7 +84,7 @@ public sealed class SqliteBackupTests : IDisposable
         check.CommandText = "PRAGMA foreign_key_check";
         Assert.Null(check.ExecuteScalar());
         Assert.Equal(CatalogSchema.Initial, Assert.Single(db.Database.GetAppliedMigrations()));
-        Assert.Equal(new[] { CatalogSchema.Identity, CatalogSchema.Sessions }, db.Database.GetPendingMigrations());
+        Assert.Equal(new[] { CatalogSchema.Identity, CatalogSchema.Sessions, CatalogSchema.Commercial }, db.Database.GetPendingMigrations());
         var state = db.Set<SiteState>().Single();
         Assert.Equal(1, state.Sequence);
         Assert.Equal(draft.Id, state.PublishedRevisionId);

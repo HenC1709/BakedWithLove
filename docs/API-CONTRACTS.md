@@ -2,7 +2,7 @@
 
 Desde T06-E, [Program.cs](../Backend/Program.cs) registra las [dos comprobaciones operativas](../Backend/Data/StorageReadiness.cs). Las demás operaciones y sus [DTO y reglas de intercambio](API-DTO.md) definen el contrato de desarrollo.
 
-S7 cubre disponibilidad interna y sesión. S8-T01 implementa la consulta pública de carta, horarios y existencias. Las escrituras de S8 siguen pendientes. S9 conectará React. S10 incorporará fotos, galería y contenido institucional según presupuesto. Las rutas de administración de esta página llevan el prefijo /api/admin.
+S7 cubre disponibilidad interna y sesión. S8-T01 implementa la consulta pública de carta, horarios y existencias. La infraestructura transversal de T06 se valida con comandos sintéticos. Las escrituras reales y GET /api/admin/operations/{id} siguen sin registrarse en producción. S9 conectará React. S10 incorporará fotos, galería y contenido institucional según presupuesto. Las rutas de administración de esta página llevan el prefijo /api/admin.
 
 ## ARQ-07 · Vida y disponibilidad
 
@@ -107,7 +107,7 @@ Referencia de [validación de identidad en cookies de ASP.NET Core](https://lear
 
 ## Operaciones privadas
 
-Rutas relativas a **/api/admin**. La API genera identificadores. Las mutaciones de negocio incluyen operationId único en el cuerpo o en un campo multipart. Comprobar operación y autor antes de reintentar. El mismo id con contenido idéntico devuelve el resultado previo y reutilizarlo para otro contenido devuelve 409. Registrar el éxito en la misma transacción que el cambio. Aplicar la ventana de siete días de ARQ-06. Si se desconoce el resultado y ya no hay registro, nunca inferir que la operación falló. Si se corta la conexión, consultar la operación y reconciliar la versión antes de repetir.
+Rutas relativas a **/api/admin**. La API genera identificadores. Las mutaciones de negocio incluyen operationId único en el cuerpo o en un campo multipart. Comprobar operación y autor antes de reintentar. El mismo id con contenido idéntico devuelve el resultado previo y reutilizarlo para otro contenido devuelve 409. Registrar el éxito en la misma transacción que el cambio. Aplicar la ventana de siete días de [ARQ-06](MODELO-DATOS.md#arq-06--retención-y-eliminación). Conservar la clave por autor tras vencer. El intento de reutilizarla devuelve 409 operation_conflict aunque ya se haya retirado el cuerpo. El GET de una clave vencida o ajena devuelve 404. Exigir sesión vigente y permiso original para divulgar un resultado. Si se desconoce el resultado y ya no hay registro, nunca inferir que la operación falló. Si se corta la conexión, consultar la operación y reconciliar la versión antes de repetir.
 
 | Método y ruta | Intención y condiciones |
 |---|---|

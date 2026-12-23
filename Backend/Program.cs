@@ -1,5 +1,6 @@
 using BakedWithLove.Api.Data;
 using BakedWithLove.Api.Features.Catalog;
+using BakedWithLove.Api.Features.Operations;
 using BakedWithLove.Api.Features.Authentication;
 
 if (args.Any(RecoveryConsole.IsCommand))
@@ -31,6 +32,8 @@ builder.Services.AddDbContext<BakedWithLoveDbContext>(options =>
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddEditorialIdentity();
 builder.Services.AddHostedService<AdministrativeSessionCleanup>();
+builder.Services.AddScoped<OperationJournal>();
+builder.Services.AddHostedService<OperationCleanup>();
 builder.Services.AddEditorialAuthentication(builder.Configuration);
 var app = builder.Build();
 

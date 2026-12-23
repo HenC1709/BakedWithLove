@@ -1,6 +1,6 @@
 # Diseño de datos aprobado · Sprint 6, tarea 6
 
-Diseño para S7–S10. S7 T06-A/B define el modelo EF y lo verifica en archivos SQLite temporales. T06-D aporta la migración inicial, T07-B incorpora AddAdministrativeIdentity y T07-E2.1 agrega [AddAdministrativeSessions](#sesiones-administrativas-t07-e21). Las tres se verificaron en SQLite temporal. Aún no hay usuarios ni base comercial inicializada. Las 13 fichas de muestra y sus precios ilustrativos no se importarán a producción. Ver [operaciones acordadas](GESTION-CARTA.md) y [contratos](API-CONTRACTS.md).
+Diseño para S7–S10. S7 T06-A/B define el modelo EF y lo verifica en archivos SQLite temporales. T06-D aporta la migración inicial, T07-B incorpora AddAdministrativeIdentity y T07-E2.1 agrega [AddAdministrativeSessions](#sesiones-administrativas-t07-e21). S8-T06-A agrega [AddCommercialOperations](#persistencia-comercial-de-s8-t06-a). Las cuatro se verificaron en SQLite temporal. Aún no hay usuarios ni base comercial inicializada. Las 13 fichas de muestra y sus precios ilustrativos no se importarán a producción. Ver [operaciones acordadas](GESTION-CARTA.md) y [contratos](API-CONTRACTS.md).
 
 ## Persistencia inicial
 
@@ -28,6 +28,10 @@ erDiagram
     Photo ||--o{ GalleryItem : muestra
     Photo o|--o{ Milestone : documenta
     Product o|--o{ GalleryItem : vincula
+    ApplicationUser ||--o{ Operation : solicita
+    Operation ||--o| StockBatch : identifica
+    Revision ||--o{ StockBatch : referencia
+    StockBatch ||--o| StockBatch : revierte
     StockBatch ||--|{ StockChange : agrupa
     Product ||--o{ StockChange : registra
 ```
@@ -83,14 +87,21 @@ En la escritura, contenido, estados operativos afectados, revisión activa y ava
 
 ## ARQ-06 · Retención y eliminación
 
-**Implementación en S8 para versiones y operaciones, S10 para archivos y S11 para respaldos.** Valores iniciales de diseño para dimensionar el MVP, sujetos a validar coste y obligaciones antes de activar la purga. Medir antigüedad en UTC. La limpieza diaria será repetible y registrará cantidades y fallos, sin datos sensibles.
+**Implementación en S8 para versiones y operaciones, S10 para archivos y S11 para respaldos.** S8-T06-A fija la retención de operaciones y lotes. Las demás ventanas siguen sujetas a validar coste y obligaciones antes de activar la purga. Medir antigüedad en UTC. La limpieza diaria será repetible y registrará cantidades y fallos, sin datos sensibles.
 
 | Recurso | Regla propuesta |
 |---|---|
 | Revisiones | Conservar siempre la vigente, el borrador activo y su base. Conservar además las diez publicaciones más recientes y todas las de los últimos 90 días. Solo purgar si se cumplen ambas condiciones de antigüedad y posición y no quedan referencias necesarias. |
 | Fotos y derivados | Conservar mientras los necesiten una revisión retenida, un borrador, una operación recuperable o una copia pública en uso. Tras siete días consecutivos sin referencias, verificar de nuevo antes de eliminar. Reiniciar el plazo si se vuelven a vincular. |
-| Idempotencia | Conservar por autor y operationId los resultados finales durante siete días desde la confirmación, sin purgar operaciones en curso. Fuera de esa ventana exigir conciliación con el estado actual antes de una nueva confirmación. El historial de lotes no se borra al vencer la idempotencia. |
+| Idempotencia | Conservar únicamente éxitos por autor y operationId durante siete días exactos desde la confirmación UTC. Al vencer, el resultado deja de ser recuperable aunque la limpieza aún no haya pasado. Retirar el contenido sin liberar la clave. Conservar indefinidamente la marca mínima con autor, operationId, vencimiento y fecha de retirada. No purgar operaciones en curso. |
+| Historial comercial | Conservar lotes, cambios y sus referencias sin purga automática. El vencimiento del resultado no borra el lote ni habilita la eliminación de su revisión, autor o productos. |
 | Respaldos | Verificar en S11 una propuesta de 30 copias diarias externas cifradas. Conservar base y archivos coherentes en cada conjunto. No borrar el último conjunto recuperable ante un fallo de respaldo. |
+
+**Coste acumulativo.** Cada éxito agrega una clave permanente y cada lote agrega una cabecera y una fila por producto. El número de marcas y cambios crece con el total histórico, incluso si el volumen diario es estable. El índice de vencimiento excluye las marcas. Las referencias también pueden prolongar la retención de revisiones y fotos. Medir recuentos, resultados pendientes de retirada, tamaño de base, WAL, respaldos y espacio libre antes de dimensionar el despliegue. Eliminar el cuerpo no garantiza reducir el archivo físico. No se ha autorizado una purga de claves ni de lotes.
+
+En S8-T06-B la consulta interna devuelve 404 desde el segundo exacto de vencimiento. El intento de reutilizar la clave devuelve 409 operation_conflict, incluso después de retirar el resultado. Conciliar el estado actual y confirmar una intención nueva con otra clave. El acceso al resultado requiere el autor, una sesión vigente y el permiso del comando. La ruta de recuperación solo se ha registrado en el host de pruebas.
+
+[OperationCleanup](../Backend/Features/Operations/OperationCleanup.cs) ejecuta al arrancar y después de cada día una sentencia autónoma sobre el índice parcial, con un máximo de 100 filas y espera SQLite de un segundo. Desde T06-C cada pasada dispone de tres segundos de presupuesto monotónico. Se reserva margen para adquirir el bloqueo y se comprueba el tiempo antes del UPDATE y antes del commit. Si se agota, se revierte el lote. Es un límite cooperativo, sin garantía de interrumpir una llamada nativa o una espera de disco ya iniciada. Cuando completa el lote, programa otra pasada cinco minutos después, sin mantener la conexión ni bloquear al escritor durante el intervalo. Ante almacenamiento ausente o incompatible, no crea una base ni modifica su esquema. El vencimiento lógico es independiente de la retirada física. Puede quedar contenido vencido en disco hasta que se complete la limpieza. No se garantiza borrado físico de WAL, páginas libres ni copias de respaldo.
 
 **Aceptación.** Con reloj controlado, comprobar los límites antes y después del vencimiento, incluidos borrador y foto compartida. Repetir la limpieza sin pérdidas adicionales, reutilizar una foto antes del vencimiento y restaurar la publicación retenida más antigua. Repetir una operación dentro del plazo no duplica su efecto. Tras vencer, el editor consulta el estado y no reenvía la petición automáticamente.
 
@@ -165,11 +176,11 @@ El [DDL complementario](../Backend/Data/Configurations/SchemaGuards.cs) incluye 
 
 La [migración inicial](../Backend/Data/Migrations/20261215013445_InitialCatalogPersistence.cs) conserva una copia fija de las 20 protecciones. Up las instala tras las semillas técnicas y Down las elimina antes de las tablas. Desde T06-F las pruebas de esquema aplican las migraciones. La coincidencia del snapshot no demuestra que el SQL manual siga instalado. Si una migración reconstruye tablas, reinstalar sus disparadores y comprobar restricciones, índices y datos al actualizar una copia y al crear una base nueva. Mantener intactas las migraciones históricas y revisar la versión esperada por [la sonda](../Backend/Data/StorageReadiness.cs).
 
-La protección actual bloquea también la purga de publicaciones antiguas. Una cadena de revisiones base y restauraciones puede impedir liberar el historial. Los plazos de ARQ-06 siguen siendo propuestas. En S8 habrá que conservar las referencias necesarias y diseñar una purga controlada que mantenga protegidas las revisiones activas.
+La protección actual bloquea también la purga de publicaciones antiguas. Una cadena de revisiones base y restauraciones puede impedir liberar el historial. Los plazos de revisiones de ARQ-06 siguen siendo propuestas. En S8 habrá que conservar las referencias necesarias y diseñar una purga controlada que mantenga protegidas las revisiones activas.
 
 ### PER-05 · Incremento atómico
 
-T06-E incorpora [IncrementPublicSequence](../Backend/Data/PublicSequence.cs). En S8 el llamador abrirá una transacción de escritura corta antes de leer las versiones, validará permisos, base e idempotencia y guardará los cambios con SaveChanges. Después ejecutará una sola vez por publicación o lote la siguiente operación en la misma conexión y transacción.
+T06-E incorpora [IncrementPublicSequence](../Backend/Data/PublicSequence.cs). Desde S8-T06-C [OperationJournal](../Backend/Features/Operations/OperationJournal.cs) reserva la escritura antes de autorizar, consultar el registro idempotente y comparar las versiones. Calcula la secuencia prevista bajo esa reserva para construir el resultado y las referencias del lote. Guarda modificación y registro con SaveChangesAsync para que EF ordene las FK. Después ejecuta una sola vez por publicación, lote o reversión la siguiente operación y verifica el valor devuelto antes de confirmar en la misma conexión y transacción. Las ediciones privadas y los reintentos no incrementan la secuencia.
 
 ```sql
 UPDATE SiteState
@@ -203,3 +214,19 @@ Se reutiliza la PK de `AspNetUserTokens` con el Id del titular, proveedor `Baked
 Edad válida desde cero hasta menos de 900 segundos. Se comprueba otra vez antes de confirmar el consumo. Un intento con código erróneo incrementa el contador del código vigente sin extender su plazo. El quinto lo elimina. Una contraseña rechazada con código correcto revierte la operación. Al detectar caducidad se elimina la fila. No se necesita una tarea de limpieza para imponer el vencimiento.
 
 **Restauración operativa pendiente de S11.** Una instantánea antigua válida puede recuperar la fila y su sello, incluso con el anillo correcto. El [ensayo sintético de G3](../Backend.Tests/Authentication/RestoredRecoveryTests.cs) mantiene cerrado el acceso privado, invalida las recuperaciones restauradas, concilia permisos, renueva sellos y retira las sesiones. Comprueba código, cookie y contraseña anteriores. La protección criptográfica por sí sola no detecta una reversión íntegra. Repetir el procedimiento en el entorno definitivo antes de autorizar la reapertura.
+
+## Persistencia comercial de S8-T06-A
+
+La [cuarta migración](../Backend/Data/Migrations/20261221011527_AddCommercialOperations.cs) incorpora las [entidades](../Backend/Data/Entities/CommercialRows.cs) y su [configuración](../Backend/Data/Configurations/CommercialConfiguration.cs). Las seis FK usan NO ACTION. La FK compuesta del lote a la operación conserva también la autoría. Las fechas comerciales de estas tablas son segundos Unix UTC.
+
+| Tabla | Identidad e integridad | Índices explícitos |
+|---|---|---|
+| Operations | PK (AuthorId, OperationId), FK a AspNetUsers. GUID no vacío en representación canónica del proveedor. Tipo no vacío, versión de normalización positiva y huella SHA-256 de 32 bytes para el resultado conservado. HTTP 200 o 201 requiere objeto JSON válido. HTTP 204 exige NULL SQL. | ExpiresAtUtc parcial para filas con resultado conservado. |
+| StockBatches | PK Id, FK a Operations, Revisions y lote revertido opcional. Sin autorreversión directa. Secuencia positiva. | Únicos por (AuthorId, OperationId), Sequence y ReversesBatchId no nulo. Búsqueda por (AuthorId, CreatedAtUtc) y RevisionId. |
+| StockChanges | PK (BatchId, ProductId), FK a StockBatches y Products. Estados Available o SoldOut y versión resultante positiva. | Único por (ProductId, ResultingVersion). |
+
+El vencimiento se fija a 604800 segundos de la confirmación. La marca conserva la PK, ExpiresAtUtc y ClearedAtUtc mayor o igual al vencimiento. Los demás campos quedan nulos. Un 204 vigente conserva su estado HTTP y huella. Las restricciones validan la forma de la fila y las relaciones entre fechas declaradas. T06-B comprueba el reloj y la huella en los reintentos. La conservación del historial requiere además limitar las escrituras directas. No utilizar reemplazo de filas para resolver colisiones. La FK a revisión acredita existencia. Su condición de publicada, la pertenencia de productos y la integridad del lote completo deberán validarse en la transacción comercial.
+
+**Restauración histórica.** Restaurar contenido editorial exige crear un borrador nuevo desde una revisión retenida, comparar con la publicación vigente y preservar Availability. T06 no implementa ese flujo. Las referencias de lotes y las cadenas de revisiones pueden impedir reducir el historial al plazo orientativo de ARQ-06. Una copia física antigua, en cambio, puede perder operaciones y marcas posteriores al respaldo o recuperar resultados ya retirados. La ausencia de una clave tras restaurar no acredita que su efecto nunca se confirmó. En S11 conciliar los efectos y versiones, revisar el reloj UTC y la retirada pendiente, invalidar sesiones restauradas y validar los respaldos antes de reabrir. El crecimiento acumulado y los tiempos de recuperación siguen sin medirse en el entorno final.
+
+**Reversión operativa destructiva.** Down elimina cambios, lotes y operaciones, incluidas las marcas. Reaplicar solo recrea estructuras vacías. Perder esas claves expone a duplicar efectos ya confirmados. Antes de revertir, cerrar escrituras y reintentos, respaldar de forma consistente base, archivos y claves protegidas, y ensayar restauración aislada con versión compatible. Verificar integridad, FK, migraciones, triggers, sesiones, permisos y conciliación de operaciones, versiones y secuencia. Si no se puede reconstruir el historial o descartar duplicados, mantener bloqueada la reapertura comercial. Aplican además las medidas de recuperación de sesiones y sellos de S7.

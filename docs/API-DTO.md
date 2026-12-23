@@ -1,6 +1,6 @@
 # Datos de intercambio · S7-T02
 
-Complemento del [catálogo de rutas](API-CONTRACTS.md) y del [modelo](MODELO-DATOS.md). Define nombres JSON y reglas para futuras pruebas. Los ejemplos son sintéticos. Los identificadores son cadenas opacas, las versiones y sequence son enteros no negativos. Los identificadores de recursos los genera el servidor. El cliente genera un UUID por operationId y lo conserva al reintentar. Las listas sin elementos se devuelven como arrays vacíos.
+Complemento del [catálogo de rutas](API-CONTRACTS.md) y del [modelo](MODELO-DATOS.md). Define nombres JSON y reglas para futuras pruebas. Los ejemplos son sintéticos. Los identificadores son cadenas opacas, las versiones y sequence son enteros no negativos. Los identificadores de recursos los genera el servidor. El cliente genera un UUID por operationId y lo conserva al reintentar. La clave pertenece al autor y abarca todos sus tipos de operación. El servidor calcula la huella sobre el tipo, recurso y contenido validado con las versiones esperadas. El orden editorial es significativo. Ver [normalización V1](SPRINT-08.md#contrato-de-integración). Las listas sin elementos se devuelven como arrays vacíos.
 
 ## Lectura pública
 
@@ -58,7 +58,7 @@ Las rutas relativas se interpretan según [API-CONTRACTS](API-CONTRACTS.md). Las
 | Producto | Alta con product e initialAvailability, devuelve además productId y 201. Reemplazo con product para el id de la ruta. Datos editoriales equivalentes a la ficha pública, sustituyendo photo por photoId y alt y sin availability ni id generado. visibility acepta included o retired. initialAvailability es obligatorio solo hasta la primera publicación del producto. |
 | Galería y sitio | Reemplazar por la estructura de lectura con referencias photoId y alt, orden del array y canales visibles u ocultos. Conservar los id estables al cambiar fotos. En altas de elementos, omitir id y recuperarlo al leer el borrador. POST photos recibe file y operationId, devuelve 201 con photoId sin modificar la revisión. |
 | Revisar y publicar | GET draft/preview devuelve el borrador, sus versiones y changes con rutas y valores anterior y nuevo. POST publications exige operationId, draftId, draftVersion y baseRevisionId revisados. Devuelve 201 con revisionId y sequence. La primera inclusión inicializa Availability, las siguientes conservan su estado operativo. |
-| Historial y operaciones | GET publications devuelve items con revisionId, publishedAt UTC y authorId. GET operations/{id} devuelve operationId, status del comando y result (null para 204). Ausencia o vencimiento devuelve 404 y obliga a reconciliar antes de repetir. |
+| Historial y operaciones | GET publications devuelve items con revisionId, publishedAt UTC y authorId. GET operations/{id}, pendiente de habilitación, devuelve 200 con operationId, status del comando y result (null para 204). La repetición del comando devuelve su estado y cuerpo originales, incluido 204 sin cuerpo. Ausencia o vencimiento devuelve 404 y obliga a reconciliar antes de repetir. |
 
 ### Disponibilidad independiente
 

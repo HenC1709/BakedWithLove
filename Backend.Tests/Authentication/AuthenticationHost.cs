@@ -68,7 +68,7 @@ public sealed partial class DataProtectionTests
 
     private async Task<WebApplication> StartAuthentication(X509Certificate2 certificate, bool initialize = true,
         Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor? interceptor = null,
-        string? trustedProxy = null, TimeProvider? windowClock = null)
+        string? trustedProxy = null, TimeProvider? windowClock = null, Action<WebApplication>? testRoutes = null)
     {
         var storage = Storage();
         if (initialize)
@@ -102,6 +102,7 @@ public sealed partial class DataProtectionTests
         app.MapHealthEndpoints();
         app.MapPublicMenu();
         app.MapEditorialAuthentication();
+        testRoutes?.Invoke(app);
         foreach (var permission in new[] { EditorialIdentity.Edit, EditorialIdentity.Publish, EditorialIdentity.Availability })
             app.MapGet("/api/admin/probe/" + permission, () => Results.NoContent()).RequireAuthorization(permission);
         if (initialize)

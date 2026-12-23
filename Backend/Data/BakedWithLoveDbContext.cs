@@ -22,5 +22,6 @@ public sealed class BakedWithLoveDbContext(DbContextOptions<BakedWithLoveDbConte
         RevisionConfiguration.Configure(modelBuilder);
         CatalogConfiguration.Configure(modelBuilder);
         ScheduleConfiguration.Configure(modelBuilder);
+        CommercialConfiguration.Configure(modelBuilder);
     }
 }

@@ -81,6 +81,8 @@ public sealed partial class StorageReadinessTests : IDisposable
             Assert.Equal(CatalogSchema.Initial, Assert.Single(old.Database.GetAppliedMigrations()));
         Migrate(CatalogSchema.Identity);
         await Check(client, false);
+        Migrate(CatalogSchema.Sessions);
+        await Check(client, false);
         Migrate();
         await Check(client, true);
         using var alias = await client.GetAsync("/api/health/ready");
@@ -92,6 +94,9 @@ public sealed partial class StorageReadinessTests : IDisposable
     }
 
     [Theory]
+    [InlineData("DROP TABLE StockChanges")]
+    [InlineData("ALTER TABLE Operations RENAME COLUMN ClearedAtUtc TO Missing")]
+    [InlineData("ALTER TABLE StockBatches RENAME COLUMN Sequence TO Missing")]
     [InlineData("DROP TABLE __EFMigrationsHistory")]
     [InlineData("DELETE FROM __EFMigrationsHistory WHERE MigrationId=(SELECT min(MigrationId) FROM __EFMigrationsHistory)")]
     [InlineData("UPDATE __EFMigrationsHistory SET MigrationId='00000000000000_Unknown' WHERE MigrationId=(SELECT min(MigrationId) FROM __EFMigrationsHistory)")]

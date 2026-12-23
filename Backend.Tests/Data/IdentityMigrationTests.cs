@@ -139,7 +139,8 @@ public sealed partial class IdentityMigrationTests : IDisposable
     public void FreshInstallRunsAllMigrations()
     {
         db.Database.Migrate();
-        Verify(true, sessions: true);
+        Verify(true, sessions: true, commercial: true);
+        Assert.True(ProvisioningDatabase.Preflight(db, Connection.DataSource));
         Assert.Equal(0L, Scalar("SELECT count(*) FROM AdministrativeSessions"));
         Assert.Equal(0L, Scalar("SELECT count(*) FROM AspNetUsers"));
         Assert.Equal(0L, Scalar("SELECT count(*) FROM Revisions"));

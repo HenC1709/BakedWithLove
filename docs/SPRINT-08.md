@@ -64,17 +64,18 @@ Apertura inclusiva, cierre exclusivo, corte exacto inicia la nueva franja. En ci
 
 ### Registro de riesgos · seguimiento
 
-Numeración asignada según el orden temático del contexto de continuidad. Solo SEG-56 se aborda directamente en esta evaluación. Registrar los demás no autoriza trabajo adicional.
+Numeración asignada según el orden temático del contexto de continuidad. Seguimiento consolidado en T06-D. La evidencia sintética no sustituye las pruebas por escritor.
 
 | ID | Riesgo | Control pendiente y evidencia esperada |
 |---|---|---|
-| SEG-52 | Publicar contenido distinto del revisado o exponer borradores | Vincular confirmación a versión revisada, validar publicación y confirmar puntero, altas y secuencia juntos. Probar fallo intermedio |
-| SEG-53 | Sobrescritura concurrente o permiso revocado antes del commit | Verificar versiones y autorización vigente dentro de la transacción según SEG-30. Probar carreras y rechazo sin efectos |
+| SEG-30 | Escritura o divulgación tras revocación | Abierto. Ocho combinaciones sintéticas correctas. Repetir por escritor y verificar que no haya caminos alternativos. |
+| SEG-52 | Publicar contenido distinto del revisado o exponer borradores | T01 excluye borradores. T06-C compara borrador y base revisada. Pendiente validar publicación real, puntero, altas y secuencia en una sola confirmación. |
+| SEG-53 | Sobrescritura o divulgación de un resultado tras revocación | T06-C comprobó ambos órdenes frente a cuatro revocaciones y conflictos de versiones entre dispositivos. SEG-30 sigue abierto. El caso de retroceso del reloj quedó reproducido y corregido en D. |
 | SEG-54 | Reiniciar existencias o aplicar cambios parciales a retirados | Preservar Availability por producto, validar elegibilidad y versiones del lote completo. Probar restauración y cambio de día |
-| SEG-55 | Reintento duplicado o reutilización de operationId con otra intención | Vincular autor, operación y contenido al resultado atómico. Probar respuesta perdida y conflicto |
-| SEG-56 | Mezclar revisión, secuencia, horario o stock de distintos commits | Mitigado localmente en el lector mediante ARQ-03, I3–I5 e I7/I8. Pendiente comprobar atomicidad con futuros escritores reales |
-| SEG-57 | Reversión de lote que pisa cambios posteriores | Comprobar versiones posteriores y elegibilidad de todos antes de revertir. Probar conflicto sin reversión parcial |
-| SEG-58 | Purga que rompe referencias activas, historial o reintentos | Aplicar ARQ-06 tras ratificar plazos. Verificar referencias, operaciones en curso y recuperación antes de purgar |
+| SEG-55 | Reintento duplicado, cambio de intención o reutilización de clave vencida | T06-B/C verificaron respuesta perdida, equivalencia, incompatibilidad y marcas. Repetir tras cambios posteriores conservó el resultado sin avanzar sequence. La confirmación anticipada quedó impedida dentro del delegado en D. Pendiente repetir por comando real. |
+| SEG-56 | Mezclar revisión, secuencia, horario o stock de distintos commits | Lector validado en T01. En T06-C efecto sintético, registro y sequence se confirmaron o revirtieron juntos. Pendiente verificar que cada escritor utilice el servicio y carezca de confirmaciones propias. |
+| SEG-57 | Reversión de lote que pisa cambios posteriores | T06-A exige reversión directa única y T06-C compara revisión, visibilidad y versiones resultantes. Pendiente demostrar reversión comercial íntegra o rechazo sin cambios |
+| SEG-58 | Pérdida prematura de referencias o crecimiento acumulativo | ARQ-06 conserva marcas y lotes. T06-C verificó límites por pasada, contención y recuperación posterior. Pendientes en S11 capacidad, recuperación de copias y conciliación de marcas perdidas o recuperadas. |
 
 ## Implementación y validación local
 
@@ -117,4 +118,197 @@ Kestrel y SQLite reales en archivo temporal WAL con conexiones privadas independ
 - Regresión completa local con dotnet test Backend.Tests -c Release --no-build, 367/367 xUnit sin omisiones. Total de 528/528 al incluir Vitest y Playwright, 496 previas y 32 nuevas. Sin dependencias nuevas ni cambios de Git.
 - Pendientes CI remota, Linux, entorno operativo y validación con futuros escritores comerciales. No se realizaron pruebas contra datos reales ni se implementó el servicio de derivados de fotos previsto para S10.
 
-**Estado final.** S8-T01 implementada y validada localmente. Detenida a la espera de aprobación técnica.
+**Estado final.** S8-T01 aprobada técnicamente en local con 528/528.
+
+## S8-T06-A · Persistencia y migración aditiva
+
+Evaluación transversal aprobada. Se autorizó exclusivamente la persistencia. Base local de 528 pruebas en `c4b71f8`. La definición física, la retención y el procedimiento de recuperación están en [MODELO-DATOS](MODELO-DATOS.md#persistencia-comercial-de-s8-t06-a) y [ARQ-06](MODELO-DATOS.md#arq-06--retención-y-eliminación).
+
+### Inspección previa y alcance
+
+Antes de aplicar cambios en bases temporales se inspeccionaron Up, Down, el diferencial del snapshot y los dos scripts generados por dotnet ef migrations script entre AddAdministrativeSessions y AddCommercialOperations. La cuarta migración `20261221011527_AddCommercialOperations` crea tres tablas, seis FK sin cascada, diez CHECK y siete índices explícitos. Los scripts solo modifican además la entrada correspondiente del historial EF. Sin reconstrucción, DDL de triggers ni alteración de las tres migraciones anteriores. Down elimina las tres tablas en orden inverso y destruye sus datos, incluidas marcas vencidas. Requiere respaldo y recuperación probada antes de cualquier uso operativo.
+
+**Archivos afectados (18).** Seis en Backend/Data, con BakedWithLoveDbContext, Entities/CommercialRows, Configurations/CommercialConfiguration, migración, Designer y snapshot. Diez en Backend.Tests/Data, con CommercialMigrationTests, CommercialConstraintTests, CatalogSchema, MigrationTests, IdentityMigrationIntegrity, IdentityMigrationTests, AdministrativeSessionMigrationTests, AdministrativeSessionCleanupTests, SqliteBackupTests y StorageReadinessTests. Dos documentos, MODELO-DATOS y SPRINT-08.
+
+### Evidencia física local
+
+| Comprobación | Resultado en SQLite temporal |
+|---|---|
+| Instalación limpia y evolución | Cuatro migraciones. En 3 → 4 → 3 → 4 se conservaron datos de catálogo, Identity y sesiones, SQL y páginas raíz de objetos previos. Tras Down la reaplicación dejó las tablas comerciales vacías. |
+| Integridad | 18 tablas de aplicación, 23 FK, 22 índices explícitos y 20 triggers con definiciones verificadas. Se ejercitaron las protecciones históricas. integrity_check devolvió ok y foreign_key_check no devolvió filas. |
+| Fallos controlados | Interrupciones antes de crear StockChanges y antes de registrar la cuarta migración. En Down, antes de eliminar Operations y antes de retirar el registro EF. Tras reabrir se compararon filas, esquema e historial completos con el estado anterior. |
+| Restricciones | Clave por autor, GUID canónico, tipos, versión, huella de 32 bytes, 200/201 con objeto JSON, 204 sin cuerpo, marca al vencer y rechazo anticipado. Se comprobaron FK, unicidad de lote, reversión directa, secuencia y versión por producto. |
+| Compatibilidad | Readiness rechazó la tercera versión y columnas o tablas comerciales ausentes. ProvisioningDatabase rechazó la tercera y la pérdida del índice único de reversión, y aceptó el esquema completo. Ambas validaciones ya derivan sus requisitos del modelo. |
+
+[Pruebas físicas](../Backend.Tests/Data/CommercialMigrationTests.cs) y [restricciones](../Backend.Tests/Data/CommercialConstraintTests.cs). La primera ejecución focalizada dio 40/41. Al borrar el producto publicado, RESTRICT del catálogo devolvió 1811 antes de poder aislar la FK nueva. Se utilizó otro producto vinculado únicamente a StockChanges y se conservó la exigencia de 787. La repetición dio 41/41. Sin cambios a las protecciones de producción.
+
+### Límites y riesgos
+
+SEG-30 permanece abierto. SEG-53 incluye divulgación de resultados después de revocación, SEG-55 incluye reutilización de claves vencidas y SEG-58 incluye crecimiento acumulativo. La unicidad de la reversión directa aporta una restricción parcial para SEG-57. No se ha probado la lógica de reversión comercial. No se añadieron identificadores de riesgo.
+
+Las restricciones relacionan tiempos declarados, sin ejecutar purga ni comprobar la hora real. Las marcas y el historial se conservan sin límite automático. Quedan fuera los endpoints, normalización y cálculo de huellas, recuperación idempotente, autorización transaccional y escrituras comerciales. Sin validación sobre bases reales, CI remota, Linux ni ensayo de restauración operativa.
+
+### Resultado de la regresión
+
+Release sin errores ni advertencias. Verificación de formato de ambos proyectos correcta. EF Core 10.0.16 sin cambios de modelo pendientes. Diferencias entre modelos comprobadas por etapa, incluida la correspondencia del cuarto modelo con el snapshot actual.
+
+**540/540 locales.** 379 xUnit sin omisiones, 41 Vitest y 120 Playwright Chromium. Se conservaron las 528 pruebas anteriores y se añadieron 12 casos de persistencia y readiness. ESLint, TypeScript y Vite correctos.
+
+**Estado.** S8-T06-A aprobada técnicamente en local con 540/540.
+
+## S8-T06-B · Normalización, huellas y recuperación idempotente
+
+**Alcance autorizado.** Infraestructura interna sobre la cuarta migración existente. La línea base de 540 incluye los cambios locales de T06-A que ya estaban en el árbol al iniciar. No se agregó ninguna ruta al ejecutable. Se registraron el servicio por petición y la limpieza acotada. Las rutas de comando sintético y recuperación solo se mapearon en Kestrel de pruebas. SEG-30 permanece abierto.
+
+### Contrato de integración
+
+1. El servidor determina el tipo estable y el recurso canónico. El adaptador de cada comando deberá construir OperationRequest con el identificador de operación separado y el DTO validado completo, incluidas todas las versiones esperadas, identificadores de base y referencias que condicionen el cambio. La clave de búsqueda es (autor autenticado, operationId). No tomar el autor o el permiso del cuerpo.
+2. [OperationFingerprint](../Backend/Features/Operations/OperationFingerprint.cs) calcula SHA-256 de una matriz JSON UTF-8 sin sangría con versión, tipo, recurso y contenido. V1 ordena las propiedades por nombre ordinal y conserva textos, mayúsculas, espacios internos, null explícito y orden de arrays. Únicamente ordena product.slots en altas y reemplazos, e items por productId en availability.batch. No elimina duplicados. Rechaza propiedades repetidas, claves repetidas en esos conjuntos y números que no sean enteros Int64 exactos. La validación de negocio de cada DTO queda fuera de este componente.
+3. Para cambiar la normalización, incorporar otra versión, mantener la rama V1 mientras queden resultados V1 recuperables y cambiar el valor para altas nuevas. Un reintento siempre usa la versión almacenada. Ante una versión desconocida, devolver 409 sin ejecutar la modificación. Un vector fijo comprueba compatibilidad de la representación y del hash. No se almacena el documento normalizado.
+4. [OperationJournal](../Backend/Features/Operations/OperationJournal.cs) usa desde la corrección de T06-D un contexto nuevo en un ámbito privado. El propio servicio abre una transacción de escritura inmediata y autoriza antes de consultar el registro. La búsqueda precede a la evaluación de versiones comerciales. Una coincidencia vigente devuelve el estado y cuerpo originales. Otro tipo, huella incompatible o clave vencida generan 409 operation_conflict. Un reintento equivalente no vuelve a ejecutar el delegado.
+5. El delegado devuelve el resultado y las altas pendientes. El servicio aplica las altas con su contexto privado. [OperationSuccess](../Backend/Features/Operations/OperationSuccess.cs) construye solo resultados tipados de éxito con campos de salida. Para 204 almacena NULL y reproduce una respuesta sin cuerpo. OperationJournal confirma antes de devolver el éxito y dispone la transacción sin confirmar al fallar. Ante confirmación incierta, consultar el resultado con la misma identidad antes de reconciliar. Un fallo de almacenamiento no equivale a un conflicto.
+6. La recuperación selecciona por autor e identificador, vuelve a comprobar el ticket mediante EditorialSessionValidator y exige el permiso del tipo almacenado. Editar, publicar y modificar disponibilidad exigen permisos independientes. Sin sesión válida se rechaza con 401, sin permiso con 403, y si la clave falta, pertenece a otro autor o venció con 404. Un éxito se presenta como operationId, status y result, que vale null para 204. La reproducción del comando conserva el estado original. Ver [contrato](API-DTO.md#disponibilidad-independiente).
+7. El vencimiento usa TimeProvider con la precisión UTC en segundos del esquema. ConfirmedAtUtc se toma al guardar el éxito dentro de la transacción. ExpiresAtUtc está a 604800 segundos de esa marca. El código no depende del momento de limpieza para negar acceso. Ver [ARQ-06](MODELO-DATOS.md#arq-06--retención-y-eliminación) para el límite de filas, la periodicidad y el coste acumulado.
+
+### Archivos afectados en T06-B
+
+Doce archivos. Cinco de backend, cuatro en Backend/Features/Operations y el registro en [Program](../Backend/Program.cs). Cinco de pruebas, [host HTTPS compartido](../Backend.Tests/Authentication/AuthenticationHost.cs), [host de operaciones](../Backend.Tests/Operations/OperationJournalHost.cs), [normalización](../Backend.Tests/Operations/OperationFingerprintTests.cs), [registro](../Backend.Tests/Operations/OperationJournalTests.cs) y [recuperación](../Backend.Tests/Operations/OperationRecoveryTests.cs). Dos documentos, MODELO-DATOS y SPRINT-08.
+
+### Validación local
+
+| Grupo | Evidencia |
+|---|---|
+| Normalización | Siete casos con vector SHA-256 V1, escapes, orden de campos y conjuntos, galerías e hitos ordenados, recursos y versiones distintas, nulos y entradas ambiguas. |
+| Concurrencia | Dos peticiones HTTPS con contextos independientes sobre SQLite WAL temporal. Una barrera detuvo la primera antes del commit y un interceptor confirmó el intento de transacción de la segunda. Mismo contenido produjo dos respuestas idénticas y un efecto. Contenido incompatible produjo un éxito y un 409 con un efecto. |
+| Commit y rollback | Kestrel abortó la conexión después del commit. Consulta y repetición recuperaron el resultado original sin duplicar el efecto. Se revirtió después de guardar ambas filas y se forzó además un error de inserción con un trigger exclusivo de prueba. En ambos casos quedaron cero filas. El reintento posterior funcionó. |
+| Privacidad y acceso | Dos autores con la misma clave conservaron respuestas separadas. Se rechazaron usuario anónimo, sesión revocada, nueva sesión sin permiso original y tipo desconocido. Se comprobó que el texto privado del comando no figuraba en el resultado. |
+| Caducidad | Resultado disponible un tick antes del límite y 404 al alcanzarlo. Reutilización rechazada con 409 antes y después de la limpieza. Se conservaron claves sin cuerpo, estado ni huella. Para 101 resultados vencidos y uno vigente las pasadas retiraron 100, 1 y 0, preservando el vigente. |
+
+**Límites.** Se probaron comandos sintéticos con Identity, cookies HTTPS, antiforgery y SQLite reales en entorno temporal. La programación periódica usa el servicio alojado. Las pruebas invocaron pasadas con reloj controlado sin esperar un día real. No se ha verificado la capacidad en producción ni se han integrado escritores reales, autorización transaccional definitiva, carreras con revocación administrativa o exposición de la ruta privada en producción. No se iniciaron T06-C ni T06-D. CI remota, Linux y validación operativa pendientes.
+
+**Resultado.** 17/17 pruebas específicas y 557/557 en regresión local, incluidas las 540 previas. Release con 396 xUnit sin omisiones, 41 Vitest y 120 Playwright Chromium. Compilación sin advertencias ni errores, ESLint, TypeScript y Vite correctos. Se corrigió una sangría del host sintético y se verificó el formato de ambos proyectos. Tras ajustar la periodicidad diaria se repitieron las 396 pruebas de backend con éxito.
+
+**Estado.** T06-B aprobada técnicamente en local con 557/557.
+
+## S8-T06-C · Autorización transaccional y versiones
+
+**Alcance.** Exclusivamente infraestructura compartida y efectos sintéticos. Base local de 557 pruebas con T06-A y T06-B presentes en el árbol de trabajo. Las rutas de pruebas solo existen en Kestrel temporal. No se modificaron Program, contratos, esquema ni migraciones en esta fase.
+
+### Orden de ejecución
+
+1. El middleware privado de S7 valida transporte, protección, cookie y antiforgery según corresponda. [OperationJournal](../Backend/Features/Operations/OperationJournal.cs) crea su contexto en un ámbito privado. Abre la transacción inmediata de SQLite mediante EF antes de consultar estado de la operación. El resultado histórico también se recupera dentro de la reserva.
+2. [EditorialSessionValidator](../Backend/Features/Authentication/EditorialSessionValidator.cs) comparte el contexto de la petición y vuelve a leer identidad, activación, sello, sesión persistente, propietario, creación, revocación, vencimiento y permisos. Se comprueba el permiso específico del tipo de comando. Una sesión inviable produce 401 y se retira la cookie obsoleta. Un permiso insuficiente en una sesión vigente produce 403.
+3. Se consulta la clave del autor y se exige el permiso original antes de revelar un resultado. Una repetición equivalente devuelve el éxito histórico aunque hayan avanzado las versiones. El registro vencido o incompatible impide la reutilización. La ausencia de registro da paso a las precondiciones del comando nuevo.
+4. [OperationVersions](../Backend/Features/Operations/OperationVersions.cs) compara el identificador y versión del borrador activo, la base revisada contra borrador y publicación, o la revisión pública y versiones de todos los productos incluidos. Para deshacer lee las versiones resultantes del lote indicado por el recurso. Los conflictos de borrador, revisión y existencias se distinguen con 409. El último informa los identificadores en conflicto. Las claves repetidas o lotes vacíos son 422. El adaptador futuro debe entregar el DTO validado y el identificador del lote en formato GUID D para deshacer.
+5. Solo un comando nuevo y válido llega al delegado. El servicio guarda efecto y registro dentro de la misma transacción. Comprueba el incremento real de sequence frente al previsto para cambios públicos y revalida el tiempo del ticket antes del commit. Los errores de almacenamiento y contención agotada devuelven 503 sin éxito ni eliminación de cookie. Una confirmación incierta requiere conciliación con la misma clave.
+
+### SEG-30 · Evidencia sintética, abierto
+
+[Pruebas de autorización concurrente](../Backend.Tests/Operations/OperationAuthorizationTests.cs) con Kestrel HTTPS, Identity, SQLite temporal WAL, conexiones independientes, interceptores de transacción y barreras con espera acotada. Cada orden se ejecutó con revocación individual de la sesión, retirada del permiso de disponibilidad, desactivación y cambio exclusivo del sello.
+
+- **Revocación primero.** Se detuvieron tres solicitudes ya autenticadas antes de adquirir la reserva. Tras confirmar la revocación, el comando nuevo, la repetición y la recuperación devolvieron 401 sin contenido histórico. Permanecieron el único efecto y registro iniciales, con secuencia 8.
+- **Escritura primero.** Se detuvo la confirmación tras guardar efecto, registro y secuencia. La conexión revocadora intentó adquirir la escritura y quedó pendiente. Al liberar la primera, el comando confirmó 201, la revocación terminó y se rechazaron las consultas y repeticiones posteriores. Quedaron un efecto, una operación y un avance de 7 a 8.
+- El vencimiento mientras se espera la transacción también rechazó la escritura. La sesión nueva sin permiso de T06-B mantuvo el 403. Estas pruebas no cierran SEG-30. Cada futura escritura comercial deberá demostrar ambos órdenes y sus propios efectos, permisos y versiones.
+
+### Validaciones complementarias
+
+| Grupo | Evidencia local |
+|---|---|
+| Reserva SQLite | Una segunda conexión intentó BEGIN IMMEDIATE tras la apertura de la primera y antes de su primera consulta. Recibió SQLITE_BUSY 5. En el orden contrario se agotó la espera, se obtuvo 503 y al liberar la reserva el reintento confirmó una vez. |
+| Versiones y reintentos | Dos sesiones independientes. Una versión obsoleta impidió todo el lote. Tras avanzar a 9, la repetición devolvió la respuesta de 8 sin duplicar el incremento. Se probaron borrador, revisión base, publicación, retirados, duplicados y versiones de deshacer. |
+| Rollback | Fallos al insertar el registro, al cambiar la secuencia y antes de confirmar. Se verificó con otro contexto la ausencia de efectos y registros nuevos y la conservación de la secuencia. Reintento tras recuperar el almacenamiento. |
+| Limpieza | 101 vencidos y un vigente produjeron pasadas de 100, 1 y 0. Con escritor activo la limpieza cedió y se recuperó después. Reloj monotónico simulado antes de reservar, antes de actualizar y después de actualizar. Se comprobó que el lote no quedara aplicado al agotar el presupuesto. |
+
+**Archivos de esta fase (12).** Backend con OperationJournal, OperationVersions y [OperationCleanup](../Backend/Features/Operations/OperationCleanup.cs). Pruebas con el [host](../Backend.Tests/Operations/OperationJournalHost.cs), OperationJournalTests, OperationRecoveryTests, OperationAuthorizationTests, [OperationVersionTests](../Backend.Tests/Operations/OperationVersionTests.cs) y [OperationStorageTests](../Backend.Tests/Operations/OperationStorageTests.cs). Documentación en ARQUITECTURA, MODELO-DATOS y SPRINT-08.
+
+**Límites.** Las escrituras de prueba agregan filas a SyntheticEffects y usan metadatos sintéticos de secuencia e idempotencia. Los cambios de versiones y el historial para probar deshacer son preparaciones de datos. No se publicaron revisiones ni se implementaron modificaciones comerciales. El límite de limpieza es cooperativo, como se detalla en ARQ-06. No se ejecutaron CI remota, Linux, bases reales ni validaciones de producción.
+
+**Resultado.** 37/37 pruebas específicas. Regresión local 577/577 con las 557 previas y 20 nuevas. Release 416 xUnit sin omisiones, 41 Vitest y 120 Playwright Chromium. Se corrigieron el ámbito de una declaración using y la sangría de una prueba nueva. Compilación final sin advertencias ni errores, formato de ambos proyectos, ESLint, TypeScript, Vite y git diff --check correctos.
+
+**Estado.** T06-C aprobada técnicamente en local con 577/577.
+
+## S8-T06-D · Consolidación técnica local
+
+**Dictamen.** Revisión y regresión concluidas sobre HEAD c4b71f8 y los cambios locales de T06-A/B/C. La aceptación de las garantías compartidas queda condicionada a los dos hallazgos siguientes. T06 y SEG-30 permanecen abiertos. T02 no se inició. La consolidación inicial de D solo cambió documentación. Tras su aprobación se autorizaron las dos correcciones que se detallan al final de esta sección.
+
+### Hallazgos de la revisión transversal
+
+1. **Control de la confirmación, SEG-30, SEG-55 y SEG-56.** [OperationJournal](../Backend/Features/Operations/OperationJournal.cs#L107) entrega al delegado el DbContext completo. Comprueba la identidad de la transacción después de ejecutarlo. Si un delegado confirma antes de regresar, el control llega demasiado tarde para revertir sus efectos y podrían faltar el registro y el incremento. Además, un futuro endpoint podría solicitar directamente el contexto. No hay escritores comerciales registrados en producción. La revisión estática no permite asegurar que sea imposible saltarse el servicio. Solicitar autorización para proteger la propiedad del commit y probar que un intento de confirmación prematura deja cero efectos. Exigir revisión de cada ruta futura según [ARQ-02](ARQUITECTURA.md#integración-obligatoria-de-escritores-comerciales-de-s8).
+2. **Permiso de recuperación y reloj, SEG-53.** En [RunAsync](../Backend/Features/Operations/OperationJournal.cs#L58) la comprobación del permiso original depende de que la fila no haya vencido. En la rama de recuperación se evalúa de nuevo la caducidad al decidir si entregar el cuerpo. Si la primera lectura detecta vencimiento y el reloj UTC retrocede antes de la segunda, una fila todavía sin limpiar podría entregarse al autor sin el permiso original. Requiere sesión vigente y un salto de reloj en esa ventana. La ruta no está habilitada en producción. Solicitar autorización para hacer definitiva la decisión de vencimiento y exigir siempre el permiso antes de devolver contenido. Validar con reloj controlado y autor sin permiso.
+
+En la revisión inicial, ambos hallazgos procedían de inspección de código. La reproducción y la corrección autorizadas después se describen al final de esta sección. Los casos de regresión existentes prueban los caminos ordinarios y las carreras documentadas en C.
+
+### Integración y revisión del diff
+
+- A mantiene el esquema de cuatro migraciones. Las entidades y configuraciones de las tres tablas corresponden al snapshot y al modelo de destino. EF no detectó cambios pendientes. La regresión conserva la comparación explícita entre las etapas tercera y cuarta, así como las pruebas físicas de reversión y rollback.
+- B y C utilizan el mismo contenido para la huella y las precondiciones. La revalidación transaccional precede al registro del autor. La repetición válida precede a las versiones actuales. El incremento previsto se contrasta con el valor real antes del commit ordinario. Ver [secuencia y retención](MODELO-DATOS.md#arq-06--retención-y-eliminación).
+- Se revisaron cambios seguidos por Git y archivos nuevos, incluidos pruebas, Designer y migración. El chequeo de duplicados de items se solapa entre normalización y versiones para distinguir el 422 del formato inválido y detectar GUID equivalentes. No se eliminó código. Las ramas previstas para futuros comandos aún no tienen consumidores comerciales.
+- Program registra servicios, limpieza, sondas, carta pública y sesión. El mapeo de comandos sintéticos, recuperación y sondeos administrativos pertenece al anfitrión de pruebas. No se hallaron registros de producción ni cambios en el frontend, dependencias o las primeras tres migraciones.
+
+### Validación de cierre
+
+| Verificación | Evidencia local |
+|---|---|
+| Regresión | 577/577 existentes. Release 416 xUnit sin omisiones, 41 Vitest y 120 Playwright Chromium. Sin pruebas nuevas. |
+| Estática y compilación | Release sin errores ni advertencias. Formato de ambos proyectos, ESLint, TypeScript, Vite y git diff --check correctos. |
+| SQLite | Se aplicaron únicamente las cuatro migraciones existentes en un archivo temporal nuevo. integrity_check ok, foreign_key_check vacío, 20 triggers y SiteState inicial. Lectura independiente mediante node:sqlite. |
+| Ejecutable Release en Testing | Health 200. Readiness 503 con volumen de fotos incompleto y 200 sin reiniciar tras preparar sus cuatro carpetas. Menu 503 esperado al no haber publicación. |
+| Exposición HTTP | GET de recuperación, POST sintético y GET de prueba de permiso devolvieron 404. Rutas contrastadas también en el código de arranque. |
+
+**Operación pendiente en S11.** CI remota y Linux sin verificar en esta fase. Mantener pendientes validaciones de identidad, claves, proxy, acceso restringido, capacidad, crecimiento de marcas y lotes y ensayo de respaldo y recuperación. Ver [limitaciones de restauración y Down](MODELO-DATOS.md#persistencia-comercial-de-s8-t06-a). La reaplicación de la cuarta migración no recupera el historial perdido.
+
+### Inventario pendiente de confirmar
+
+**Modificados (17)**
+
+- [Backend.Tests/Authentication/AuthenticationHost.cs](../Backend.Tests/Authentication/AuthenticationHost.cs)
+- [Backend.Tests/Data/AdministrativeSessionCleanupTests.cs](../Backend.Tests/Data/AdministrativeSessionCleanupTests.cs)
+- [Backend.Tests/Data/AdministrativeSessionMigrationTests.cs](../Backend.Tests/Data/AdministrativeSessionMigrationTests.cs)
+- [Backend.Tests/Data/CatalogSchema.cs](../Backend.Tests/Data/CatalogSchema.cs)
+- [Backend.Tests/Data/IdentityMigrationIntegrity.cs](../Backend.Tests/Data/IdentityMigrationIntegrity.cs)
+- [Backend.Tests/Data/IdentityMigrationTests.cs](../Backend.Tests/Data/IdentityMigrationTests.cs)
+- [Backend.Tests/Data/MigrationTests.cs](../Backend.Tests/Data/MigrationTests.cs)
+- [Backend.Tests/Data/SqliteBackupTests.cs](../Backend.Tests/Data/SqliteBackupTests.cs)
+- [Backend.Tests/Data/StorageReadinessTests.cs](../Backend.Tests/Data/StorageReadinessTests.cs)
+- [Backend/Data/BakedWithLoveDbContext.cs](../Backend/Data/BakedWithLoveDbContext.cs)
+- [Backend/Data/Migrations/BakedWithLoveDbContextModelSnapshot.cs](../Backend/Data/Migrations/BakedWithLoveDbContextModelSnapshot.cs)
+- [Backend/Program.cs](../Backend/Program.cs)
+- [docs/API-CONTRACTS.md](../docs/API-CONTRACTS.md)
+- [docs/API-DTO.md](../docs/API-DTO.md)
+- [docs/ARQUITECTURA.md](../docs/ARQUITECTURA.md)
+- [docs/MODELO-DATOS.md](../docs/MODELO-DATOS.md)
+- [docs/SPRINT-08.md](../docs/SPRINT-08.md)
+
+**Nuevos sin seguimiento (19)**
+
+- [Backend.Tests/Data/CommercialConstraintTests.cs](../Backend.Tests/Data/CommercialConstraintTests.cs)
+- [Backend.Tests/Data/CommercialMigrationTests.cs](../Backend.Tests/Data/CommercialMigrationTests.cs)
+- [Backend.Tests/Operations/OperationAuthorizationTests.cs](../Backend.Tests/Operations/OperationAuthorizationTests.cs)
+- [Backend.Tests/Operations/OperationBoundaryTests.cs](../Backend.Tests/Operations/OperationBoundaryTests.cs)
+- [Backend.Tests/Operations/OperationFingerprintTests.cs](../Backend.Tests/Operations/OperationFingerprintTests.cs)
+- [Backend.Tests/Operations/OperationJournalHost.cs](../Backend.Tests/Operations/OperationJournalHost.cs)
+- [Backend.Tests/Operations/OperationJournalTests.cs](../Backend.Tests/Operations/OperationJournalTests.cs)
+- [Backend.Tests/Operations/OperationRecoveryTests.cs](../Backend.Tests/Operations/OperationRecoveryTests.cs)
+- [Backend.Tests/Operations/OperationStorageTests.cs](../Backend.Tests/Operations/OperationStorageTests.cs)
+- [Backend.Tests/Operations/OperationVersionTests.cs](../Backend.Tests/Operations/OperationVersionTests.cs)
+- [Backend/Data/Configurations/CommercialConfiguration.cs](../Backend/Data/Configurations/CommercialConfiguration.cs)
+- [Backend/Data/Entities/CommercialRows.cs](../Backend/Data/Entities/CommercialRows.cs)
+- [Backend/Data/Migrations/20261221011527_AddCommercialOperations.Designer.cs](../Backend/Data/Migrations/20261221011527_AddCommercialOperations.Designer.cs)
+- [Backend/Data/Migrations/20261221011527_AddCommercialOperations.cs](../Backend/Data/Migrations/20261221011527_AddCommercialOperations.cs)
+- [Backend/Features/Operations/OperationCleanup.cs](../Backend/Features/Operations/OperationCleanup.cs)
+- [Backend/Features/Operations/OperationFingerprint.cs](../Backend/Features/Operations/OperationFingerprint.cs)
+- [Backend/Features/Operations/OperationJournal.cs](../Backend/Features/Operations/OperationJournal.cs)
+- [Backend/Features/Operations/OperationSuccess.cs](../Backend/Features/Operations/OperationSuccess.cs)
+- [Backend/Features/Operations/OperationVersions.cs](../Backend/Features/Operations/OperationVersions.cs)
+Sin cambios en el índice. Stash 78ceefb preservado.
+
+### Correcciones autorizadas de T06-D
+
+- **Propiedad de la transacción.** En la versión anterior, la prueba interrumpió el comando sintético tras una confirmación anticipada. La respuesta fue 503, pero otra conexión encontró un efecto persistido con cero recibos. La nueva firma omite el contexto y la transacción. OperationJournal y EditorialSessionValidator resuelven el mismo contexto dentro de un ámbito privado. El contexto que un delegado obtenga del ámbito HTTP pertenece a otro ámbito. El delegado entrega altas pendientes y un resultado. El journal aplica y guarda las altas, añade el recibo y avanza la secuencia en una única transacción bajo su control. La prueba corregida verifica cero efectos y recibos, secuencia 7 y un solo avance a 8 tras reintentar.
+- **Vencimiento y permiso.** La versión anterior evaluaba dos veces el vencimiento de un mismo recibo. El reloj de prueba marcó el límite exacto y luego volvió un tick. La respuesta incluyó datos históricos pese a que el autor carecía del permiso original. Ahora una sola muestra decide la vigencia dentro de la transacción. Si el recibo es vigente, se exige su permiso antes de preparar el resultado. Continúan la comprobación de autor, sesión y vencimiento del ticket. Se probaron retroceso, avance, límite exacto y el caso vigente con y sin permiso.
+- [Regresión específica](../Backend.Tests/Operations/OperationBoundaryTests.cs) en Kestrel HTTPS y SQLite físico temporal. Antes de corregir, 6 de 7 casos fallaron. Después, 7 de 7 correctos. Los casos existentes de rollback cubren fallos al guardar el recibo, cambiar la secuencia y confirmar. El efecto sintético se genera en SQLite al insertar el producto de prueba, dentro de la transacción, sin alterar el esquema de producción. Se ajustó la inyección del fallo para abortar al guardar la segunda parte con independencia del orden de inserción de EF.
+- El contrato de cambios del delegado cubre las altas necesarias para los ensayos. Las capacidades de lectura y modificación adicionales se definirán al autorizar los escritores que las necesiten. El control del journal se aplica a sus propios comandos. Verificar por escritor que las rutas comerciales lo utilicen. SEG-30 sigue abierto y las verificaciones operativas de S11 siguen pendientes.
+
+**Resultado final.** 584/584 pruebas locales. Se conservaron las 577 anteriores y se añadieron siete casos. Release sin errores ni advertencias, formato correcto en ambos proyectos, 423 xUnit sin omisiones, 41 Vitest, 120 Playwright Chromium, ESLint, TypeScript y Vite correctos. Modelo EF sin cambios pendientes. En una base nueva temporal, las cuatro migraciones existentes conservaron 20 triggers. integrity_check devolvió ok y foreign_key_check no encontró filas. La repetición completa de xUnit pasó tras ajustar la inyección del fallo de la prueba preexistente.
+
+**Estado.** Ambos hallazgos corregidos y validados localmente. Pendiente aprobación técnica definitiva. T02 no se inició.

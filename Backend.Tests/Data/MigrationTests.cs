@@ -182,7 +182,20 @@ public sealed class MigrationTests : IDisposable
         Assert.False(db.Database.HasPendingModelChanges());
         var differ = db.GetService<IMigrationsModelDiffer>();
         var identity = IdentityModel(db);
-        var sessions = differ.GetDifferences(identity, current);
+        var third = SessionsModel(db);
+        var commercial = differ.GetDifferences(third, current);
+        Assert.Equal(10, commercial.Count);
+        Assert.Equal(new[] { "Operations", "StockBatches", "StockChanges" },
+            commercial.OfType<CreateTableOperation>().Select(t => t.Name).Order());
+        Assert.Equal(7, commercial.OfType<CreateIndexOperation>().Count());
+        var fourth = new BakedWithLove.Api.Data.Migrations.AddCommercialOperations();
+        var target = db.GetService<IModelRuntimeInitializer>().Initialize(fourth.TargetModel, designTime: true);
+        Assert.Empty(differ.GetDifferences(target.GetRelationalModel(), current));
+        Assert.Equal(new[] { "StockChanges", "StockBatches", "Operations" },
+            fourth.DownOperations.Select(o => Assert.IsType<DropTableOperation>(o).Name));
+        Assert.Equal(10, fourth.UpOperations.Count);
+        Assert.All(fourth.UpOperations, o => Assert.True(o is CreateTableOperation or CreateIndexOperation));
+        var sessions = differ.GetDifferences(identity, third);
         Assert.Equal(3, sessions.Count);
         Assert.Equal("AdministrativeSessions", Assert.Single(sessions.OfType<CreateTableOperation>()).Name);
         Assert.Equal(new[] { "IX_AdministrativeSessions_ExpiresAtUtc", "IX_AdministrativeSessions_UserId" },
