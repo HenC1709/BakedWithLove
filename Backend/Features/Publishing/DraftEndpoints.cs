@@ -10,6 +10,7 @@ internal static partial class DraftEndpoints
 {
     private sealed record Create(Guid OperationId);
     private sealed record Discard(Guid OperationId, Guid DraftId, long DraftVersion);
+    private sealed record Publish(Guid OperationId, Guid DraftId, long DraftVersion, Guid? BaseRevisionId);
 
     private static readonly JsonSerializerOptions Input = new()
     {
@@ -29,6 +30,29 @@ internal static partial class DraftEndpoints
         draft.MapPost("/products", (HttpContext http, OperationJournal journal) => EditProduct(http, journal, null));
         draft.MapPut("/products/{id}", (HttpContext http, OperationJournal journal, string id) => EditProduct(http, journal, id));
         draft.MapPut("/schedule", EditSchedule);
+        app.MapPost("/api/admin/publications", PublishAsync).RequireAuthorization(EditorialIdentity.Publish);
+    }
+
+    private static async Task<IResult> PublishAsync(HttpContext http, OperationJournal journal)
+    {
+        static IResult Invalid() => OperationJournal.Error(400, "invalid_request");
+        if (!http.Request.HasJsonContentType()) return Invalid();
+
+        Publish? body;
+        try
+        {
+            body = await http.Request.ReadFromJsonAsync<Publish>(Input, http.RequestAborted);
+        }
+        catch (Exception error) when (error is JsonException or InvalidOperationException)
+        {
+            return Invalid();
+        }
+
+        if (body == null || body.OperationId == Guid.Empty || body.DraftId == Guid.Empty ||
+            body.DraftVersion < 0 || body.BaseRevisionId == Guid.Empty)
+            return Invalid();
+
+        return await journal.PublishAsync(http, body.OperationId, body.DraftId, body.DraftVersion, body.BaseRevisionId);
     }
 
     private static async Task<IResult> WriteAsync(HttpContext http, OperationJournal journal, bool discard)

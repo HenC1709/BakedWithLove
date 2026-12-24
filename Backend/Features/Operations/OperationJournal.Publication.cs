@@ -41,7 +41,7 @@ internal sealed partial class OperationJournal
         }
 
         if (!snapshot.Items.Any(i => i.Visibility == Visibility.Included))
-            return Results.Problem(statusCode: 422, title: "La carta no contiene productos incluidos.");
+            return InvalidPublication("La carta no contiene productos incluidos.");
         var ids = snapshot.Items.Select(i => i.Product.ProductId).ToArray();
         var stock = await db.Set<Stock>().AsNoTracking().Where(s => ids.Contains(s.ProductId))
             .ToDictionaryAsync(s => s.ProductId, token);
@@ -60,7 +60,7 @@ internal sealed partial class OperationJournal
 
         var editorial = snapshot with { Items = prepared.Revision.Entries };
         if (baseline != null && DraftDto.From(editorial).ChangesFrom(baseline).Count == 0)
-            return Results.Problem(statusCode: 422, title: "No hay diferencias editoriales.");
+            return InvalidPublication("No hay diferencias editoriales.");
 
         var newIds = prepared.NewStock.Select(s => s.ProductId).ToArray();
         if (newIds.Length > 0 && await (from entry in db.Set<ProductEntryRow>()
@@ -90,4 +90,8 @@ internal sealed partial class OperationJournal
         state.PublishedRevisionId = prepared.Revision.Id;
         return null;
     }
+
+    private static IResult InvalidPublication(string title) =>
+        Results.Problem(statusCode: 422, title: title,
+            extensions: new Dictionary<string, object?> { ["code"] = "invalid_publication" });
 }

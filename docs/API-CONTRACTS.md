@@ -123,7 +123,7 @@ Rutas relativas a **/api/admin**. La API genera identificadores. Las mutaciones 
 | POST /photos | Recibir multipart, validar y devolver referencia privada a la foto preparada. |
 | GET /photos/{id}/{size} | Servir para revisión una foto autorizada del borrador sin habilitar su ruta pública. |
 | GET /draft/preview | Requiere edit. 200 con el borrador, su identidad, versión, base y diferencias. Admite cartas vacías, borradores sin cambios y fichas con precio pendiente. Sin borrador activo, 404 not_found. |
-| POST /publications | Pendiente. Publicar únicamente la base y versión revisadas, sin exigir comprobante de vista previa. Rechazar cartas vacías y publicaciones sin diferencias editoriales. Registrar como autor a quien confirma. Devolver nueva revisión y secuencia. |
+| POST /publications | T03-C. Exige publish y antiforgery. Publica el borrador identificado por draftId, draftVersion y baseRevisionId sin exigir comprobante de vista previa. La persona que confirma queda como autora. 201 con revisionId igual a draftId y sequence. 409 draft_conflict por identidad o versión y revision_conflict por base. 422 invalid_product por ficha incompleta o invalid_publication por carta vacía o sin diferencias editoriales. |
 | GET /publications | T07. Historial de revisiones recuperables, autor y fecha. |
 | GET /availability | Listar productos publicados con revisionId, nombre, disponibilidad y stockVersion. |
 | POST /availability/batches | Aplicar un lote íntegro con revisión y versiones esperadas. Devolver batchId y versiones resultantes. |
