@@ -18,8 +18,20 @@ namespace BakedWithLove.Api.Tests.Authentication;
 
 public sealed partial class DataProtectionTests
 {
-    private sealed class OperationProbe : DbTransactionInterceptor, ISaveChangesInterceptor
+    private sealed class OperationProbe : DbTransactionInterceptor, ISaveChangesInterceptor, IDbCommandInterceptor
     {
+        internal MenuBarrier? ReadBarrier;
+
+        public ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command,
+            CommandEventData data, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
+        {
+            // Excluir la autenticación previa del middleware y detener una sola consulta transaccional.
+            if (command.Transaction != null && ReadBarrier is { PauseBefore: { } sql } barrier &&
+                command.CommandText.Contains(sql) && Interlocked.Exchange(ref ReadBarrier, null) != null)
+                return barrier.ReaderExecutingAsync(command, data, result, cancellationToken);
+            return ValueTask.FromResult(result);
+        }
+
         internal TaskCompletionSource? Started;
         internal Func<Task>? BeforeCommit;
         internal Func<Task>? BeforeBegin;
