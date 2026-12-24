@@ -77,6 +77,20 @@ public class MenuRevisionTests
     }
 
     [Fact]
+    public void VisibilityPreparationOmitsRetiredNewItemWithoutChangingDraft()
+    {
+        var original = FirstRevision();
+        var draft = new MenuDraft(original);
+        var pending = new ProductEntry(Guid.NewGuid(), "B", "Prueba", product.Category, null, [TimeSlot.Morning]);
+        draft.Save(new(pending, Visibility.Retired, StockStatus.SoldOut), 0, null);
+        var prepared = MenuRevision.Prepare(draft, 1, original.Id, stock);
+        Assert.Empty(prepared.NewStock);
+        Assert.Equal(product.ProductId, Assert.Single(prepared.Revision.Entries).Product.ProductId);
+        Assert.Equal(StockStatus.SoldOut, draft.Items.Single(i => i.Product == pending).InitialAvailability);
+        Assert.Equal(1, draft.DraftVersion);
+    }
+
+    [Fact]
     public void RejectsStaleWritesAndReviewsWithoutChangingState()
     {
         var revision = FirstRevision();

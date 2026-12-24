@@ -17,6 +17,7 @@ internal abstract record DraftDecision
     internal sealed record Create(BusinessSchedule? InitialSchedule = null) : DraftDecision;
     internal sealed record Discard : DraftDecision;
     internal sealed record SaveProduct(DraftItem Item) : DraftDecision;
+    internal sealed record ChangeVisibility(Visibility Value) : DraftDecision;
     internal sealed record SaveSchedule(BusinessSchedule Schedule) : DraftDecision;
     internal sealed record Reject(DraftError Reason, Dictionary<string, string[]>? Errors = null) : DraftDecision;
 }
@@ -30,7 +31,7 @@ internal sealed partial class OperationJournal
         DraftChange decide, CancellationToken token)
     {
         if (request.Kind is not ("draft.create" or "draft.discard" or "product.create"
-            or "product.replace" or "schedule.replace"))
+            or "product.replace" or "product.visibility" or "schedule.replace"))
             return (null, Error(400, "invalid_request"));
 
         var creating = request.Kind == "draft.create";
@@ -70,6 +71,15 @@ internal sealed partial class OperationJournal
                 return (OperationSuccess.NoContent(), null);
             case DraftDecision.SaveSchedule hours when request.Kind == "schedule.replace":
                 StageSchedule(db, row!, hours.Schedule);
+                break;
+            case DraftDecision.ChangeVisibility change when request.Kind == "product.visibility":
+                if (!Guid.TryParseExact(request.Resource, "D", out var target) || target == Guid.Empty)
+                    return (null, Error(400, "invalid_request"));
+                var entry = db.Set<ProductEntryRow>().Local.SingleOrDefault(e => e.RevisionId == row!.Id && e.ProductId == target);
+                if (entry == null) return (null, Error(404, "not_found"));
+                if (!Enum.IsDefined(change.Value) || entry.Visibility == change.Value)
+                    return (null, Error(422, "invalid_product"));
+                entry.Visibility = change.Value;
                 break;
             case DraftDecision.SaveProduct product when request.Kind is "product.create" or "product.replace":
                 var failure = await StageProductAsync(db, row!, request, product.Item, token);

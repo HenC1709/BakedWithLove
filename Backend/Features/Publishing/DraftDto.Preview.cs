@@ -20,13 +20,16 @@ internal sealed partial record DraftDto
     {
         var changes = new List<Change>();
         var previous = baseline?.Products ?? [];
+        // SnapshotAsync comprueba que solo las altas sin existencias tienen elección inicial.
+        var effective = Products.Where(p => MenuRevision.RetainsEntry(p.Visibility == "included",
+            p.InitialAvailability == null)).ToArray();
         var oldIds = previous.Select(p => p.Id).ToHashSet();
-        var newIds = Products.Select(p => p.Id).ToHashSet();
+        var newIds = effective.Select(p => p.Id).ToHashSet();
         if (!previous.Select(p => p.Id).Where(newIds.Contains)
-            .SequenceEqual(Products.Select(p => p.Id).Where(oldIds.Contains)))
-            changes.Add(new("products", previous, Products));
+            .SequenceEqual(effective.Select(p => p.Id).Where(oldIds.Contains)))
+            changes.Add(new("products", previous, effective));
         else
-            CompareItems(changes, "products", previous, Products, p => p.Id);
+            CompareItems(changes, "products", previous, effective, p => p.Id);
 
         if (baseline == null)
         {

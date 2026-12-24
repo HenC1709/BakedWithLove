@@ -38,6 +38,20 @@ public sealed class DraftComparisonTests
     }
 
     [Fact]
+    public void VisibilityComparisonOmitsUnpublishedRetirementEvenDuringReordering()
+    {
+        var a = Product();
+        var b = Product();
+        var withdrawn = Product() with { Visibility = "retired", InitialAvailability = "soldOut" };
+        var baseline = Revision(a, b);
+        var draft = Revision(b, withdrawn, a);
+        var change = Assert.Single(draft.ChangesFrom(baseline));
+        Assert.Equal("products", change.Path);
+        Assert.Equal(new[] { b, a }, Assert.IsType<DraftProduct[]>(change.NewValue));
+        Assert.Equal(3, draft.Products.Length);
+    }
+
+    [Fact]
     public void DraftPreviewMatchesExceptionsByDateAndDistinguishesRemovedAndInheritedValues()
     {
         var baseline = Revision();

@@ -30,12 +30,36 @@ internal static partial class DraftEndpoints
                 || !fields.TryGetValue("draftVersion", out var version) || version.ValueKind != JsonValueKind.Number
                 || !version.TryGetInt64(out var expected) || expected < 0)
                 return null;
+            // Conservar las huellas ya emitidas por los demás tipos de edición.
+            if (kind == "product.visibility") fields["draftId"] = JsonSerializer.SerializeToElement(draftId);
             return new(operationId, kind, resource, JsonSerializer.SerializeToElement(fields, Input));
         }
         catch (Exception error) when (error is JsonException or InvalidOperationException)
         {
             return null;
         }
+    }
+
+    private static async Task<IResult> EditVisibility(HttpContext http, OperationJournal journal, string id)
+    {
+        if (!Guid.TryParseExact(id, "D", out var target) || target == Guid.Empty) return InvalidRequest();
+        var request = await ReadEdit(http, "product.visibility", target.ToString("D"));
+        if (request == null) return InvalidRequest();
+        var body = request.Content;
+        if (body.TryGetProperty("availability", out _) || body.TryGetProperty("stockVersion", out _))
+            return OperationJournal.Error(422, "invalid_product");
+        if (!body.TryGetProperty("visibility", out var value) || value.ValueKind != JsonValueKind.String ||
+            body.EnumerateObject().Any(p => p.Name is not ("draftId" or "draftVersion" or "visibility")))
+            return InvalidRequest();
+
+        Visibility? visibility = value.GetString() switch
+        {
+            "included" => Visibility.Included,
+            "retired" => Visibility.Retired,
+            _ => null
+        };
+        if (visibility == null) return InvalidRequest();
+        return await journal.ExecuteAsync(http, request, _ => new DraftDecision.ChangeVisibility(visibility.Value));
     }
 
     private static async Task<IResult> EditProduct(HttpContext http, OperationJournal journal, string? id)
