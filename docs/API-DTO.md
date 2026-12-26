@@ -68,7 +68,7 @@ Las rutas relativas se interpretan según [API-CONTRACTS](API-CONTRACTS.md). Las
 
 GET availability devuelve revisionId, sequence e items con productId, name, availability y stockVersion. Cada producto incluido en la revisión pública activa aparece una vez en orden de Position y luego ProductId. Los estados son available y soldOut. La consulta requiere únicamente availability y no devuelve datos del borrador.
 
-Se permite un lote de un elemento. El [ejemplo de lote](API-CONTRACTS.md) muestra una petición y un conflicto. La siguiente respuesta ilustra el caso alternativo de éxito con ambas versiones vigentes y ambos productos previamente disponibles.
+POST /api/admin/availability/batches exige operationId y revisionId UUID no vacíos, availability (available o soldOut) e items con productId UUID no vacío y stockVersion entero no negativo. Se rechazan campos desconocidos o repetidos. El cambio individual usa un solo elemento. El [ejemplo de lote](API-CONTRACTS.md) muestra una petición y un conflicto. La siguiente respuesta ilustra el caso alternativo de éxito con ambas versiones vigentes y ambos productos previamente disponibles.
 
 ```json
 {
@@ -82,7 +82,7 @@ Se permite un lote de un elemento. El [ejemplo de lote](API-CONTRACTS.md) muestr
 }
 ```
 
-POST availability/batches y su undo crean un lote (201). Deshacer recibe operationId y revisionId. El servidor compara las versiones vigentes con las resultantes del lote identificado por la ruta y recupera los estados previos con versiones nuevas. Una sola discrepancia cancela todo. El lote no modifica draftVersion ni revisionId. Una repetición idéntica del mismo autor devuelve la respuesta registrada sin incrementar sequence.
+T05-B devuelve 201 con el resultado del lote. Reordenar items conserva la intención. La reversión queda pendiente para T05-C. Deshacer recibe operationId y revisionId. El servidor compara las versiones vigentes con las resultantes del lote identificado por la ruta y recupera los estados previos con versiones nuevas. Una sola discrepancia cancela todo. El lote no modifica draftVersion ni revisionId. Una repetición idéntica del mismo autor devuelve la respuesta registrada sin incrementar sequence.
 
 ### Errores comprobables
 

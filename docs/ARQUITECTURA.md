@@ -70,6 +70,10 @@ La comparación usa el contenido que prepara MenuRevision.Prepare y la proyecci�
 
 La selección procede de VisibleProducts sin filtro de franja. El estado y la versión de cada producto provienen de la misma fila de Availability. El GET descarta la respuesta completa si la publicación es inválida o falta una disponibilidad. Se distingue el fallo de autenticación privada de la falta de publicación válida según [los errores del contrato](API-DTO.md#L93). No se incorporaron capacidades de escritura.
 
+**S8-T05-B.** El [escritor de lotes](../Backend/Features/Operations/OperationJournal.Availability.cs) recibe el contexto HTTP y el DTO. OperationJournal reserva la escritura, revalida la sesión y availability, y resuelve la clave antes de comprobar las precondiciones en OperationVersions. Para availability.batch sobre availability/batches el propio journal ejecuta la operación sin delegado externo. Reutiliza la instantánea publicada de T05-A bajo la reserva y prepara todos los StockChange antes de aplicar Availability.Change a las filas seleccionadas.
+
+StockBatch vincula autor, operación, publicación y secuencia resultante. Cada StockChange conserva estado anterior, destino y versión resultante. OperationSuccess.Batch recoge los valores aplicados. El journal guarda cambios, lote y recibo, incrementa la secuencia una vez y comprueba el vencimiento antes del único commit. El borrador queda intacto.
+
 ### T07-D1 · Cookies y antifalsificación
 
 [EditorialAuthentication](../Backend/Features/Authentication/EditorialAuthentication.cs) usa el proveedor de T07-C para ambas cookies. La variable opcional `Authentication__LifetimeHours` admite horas enteras positivas dentro del intervalo representable. Al omitirla se aplican ocho horas. La emisión fija el vencimiento absoluto, desactiva persistencia y renovación incluso si el llamador solicita otra duración. La configuración inválida mantiene cerrado el acceso privado.

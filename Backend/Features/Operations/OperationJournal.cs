@@ -37,7 +37,8 @@ internal sealed partial class OperationJournal(IServiceScopeFactory scopes,
     {
         var permission = OperationRequest.Permission(request?.Kind);
         if (id == Guid.Empty || request != null && permission == null) return Error(400, "invalid_request");
-        if (request?.Kind == "publication.create" && (change != null || draftChange != null))
+        if ((request?.Kind == "publication.create" || request is { Kind: "availability.batch", Resource: BatchResource })
+            && (change != null || draftChange != null))
             return Error(400, "invalid_request");
 
         var token = context.RequestAborted;
@@ -93,7 +94,7 @@ internal sealed partial class OperationJournal(IServiceScopeFactory scopes,
             }
             catch (JsonException) when (request.Kind == "availability.batch" && OperationVersions.HasDuplicateProducts(request.Content))
             {
-                return Error(422, "invalid_batch");
+                return row == null ? Error(422, "invalid_batch") : Conflict();
             }
             catch (JsonException)
             {
@@ -116,11 +117,19 @@ internal sealed partial class OperationJournal(IServiceScopeFactory scopes,
             long? next = request.Kind is "publication.create" or "availability.batch" or "availability.undo"
                 ? checked(state.Sequence + 1) : null;
             OperationSuccess success;
+            long? batchTime = null;
             if (request.Kind == "publication.create")
             {
                 var rejection = await SealPublicationAsync(db, state, request, author, token);
                 if (rejection != null) return rejection;
                 success = OperationSuccess.Publication(state.PublishedRevisionId!.Value, next!.Value);
+            }
+            else if (request is { Kind: "availability.batch", Resource: BatchResource })
+            {
+                var outcome = await StageBatchAsync(db, state, request, author, next!.Value, token);
+                if (outcome.Error != null) return outcome.Error;
+                success = outcome.Success!;
+                batchTime = outcome.CreatedAt;
             }
             else if (draftChange != null)
             {
@@ -135,7 +144,7 @@ internal sealed partial class OperationJournal(IServiceScopeFactory scopes,
                 success = result.Result;
             }
             // EF ordena el alta de la operación antes de los lotes que la referencien.
-            var confirmed = clock.GetUtcNow().ToUnixTimeSeconds();
+            var confirmed = batchTime ?? clock.GetUtcNow().ToUnixTimeSeconds();
             db.Add(new Operation
             {
                 AuthorId = author,
