@@ -37,7 +37,8 @@ internal sealed partial class OperationJournal(IServiceScopeFactory scopes,
     {
         var permission = OperationRequest.Permission(request?.Kind);
         if (id == Guid.Empty || request != null && permission == null) return Error(400, "invalid_request");
-        if ((request?.Kind == "publication.create" || request is { Kind: "availability.batch", Resource: BatchResource })
+        var undo = request?.Kind == "availability.undo" && request.Resource.StartsWith(BatchResource + "/", StringComparison.Ordinal);
+        if ((undo || request?.Kind == "publication.create" || request is { Kind: "availability.batch", Resource: BatchResource })
             && (change != null || draftChange != null))
             return Error(400, "invalid_request");
 
@@ -110,7 +111,12 @@ internal sealed partial class OperationJournal(IServiceScopeFactory scopes,
 
             var state = await db.Set<SiteState>().SingleOrDefaultAsync(s => s.Id == 1, token);
             if (state == null || state.Sequence < 0) return Unavailable();
-            var failure = await OperationVersions.CheckAsync(db, state, request, token);
+            StockChange[]? original = null;
+            IResult? failure;
+            if (undo)
+                (original, failure) = await ReadOriginalAsync(db, state, request, author, token);
+            else
+                failure = await OperationVersions.CheckAsync(db, state, request, token);
             if (failure != null) return failure;
 
             // La reserva es local. Solo se avanza el contador tras guardar los cambios del delegado.
@@ -124,9 +130,9 @@ internal sealed partial class OperationJournal(IServiceScopeFactory scopes,
                 if (rejection != null) return rejection;
                 success = OperationSuccess.Publication(state.PublishedRevisionId!.Value, next!.Value);
             }
-            else if (request is { Kind: "availability.batch", Resource: BatchResource })
+            else if (undo || request is { Kind: "availability.batch", Resource: BatchResource })
             {
-                var outcome = await StageBatchAsync(db, state, request, author, next!.Value, token);
+                var outcome = await StageBatchAsync(db, state, request, author, next!.Value, original, token);
                 if (outcome.Error != null) return outcome.Error;
                 success = outcome.Success!;
                 batchTime = outcome.CreatedAt;

@@ -20,15 +20,16 @@ internal sealed partial class OperationJournal
             input.Items.Any(i => i == null || i.ProductId == Guid.Empty || i.StockVersion < 0))
             return Task.FromResult(Error(400, "invalid_request"));
 
-        var content = JsonSerializer.SerializeToElement(new { input.RevisionId, input.Availability, input.Items },
-            JsonSerializerOptions.Web);
-        var request = new OperationRequest(input.OperationId, "availability.batch", BatchResource, content);
-        return RunAsync(context, input.OperationId, request, null, null);
+        return RunAsync(context, input.OperationId, BatchRequest(input), null, null);
     }
+
+    private static OperationRequest BatchRequest(AvailabilityBatchInput input) =>
+        new(input.OperationId, "availability.batch", BatchResource,
+            JsonSerializer.SerializeToElement(new { input.RevisionId, input.Availability, input.Items }, JsonSerializerOptions.Web));
 
     private async Task<(OperationSuccess? Success, long? CreatedAt, IResult? Error)> StageBatchAsync(
         BakedWithLoveDbContext db, SiteState state, OperationRequest request, string author, long sequence,
-        CancellationToken token)
+        StockChange[]? original, CancellationToken token)
     {
         // OperationVersions ya comprobó revisión, pertenencia, duplicados y versiones bajo la reserva.
         Dictionary<Guid, Stock> stock;
@@ -41,14 +42,17 @@ internal sealed partial class OperationJournal
             return (null, null, Error(503, "publication_unavailable"));
         }
 
-        var target = request.Content.GetProperty("availability").GetString() == "available"
-            ? StockStatus.Available : StockStatus.SoldOut;
+        if (original != null && original.Any(c => stock[c.ProductId].Status != c.NewStatus))
+            return (null, null, Error(422, "invalid_batch"));
+        var target = original?[0].PreviousStatus ?? (request.Content.GetProperty("availability").GetString() == "available"
+            ? StockStatus.Available : StockStatus.SoldOut);
+        var products = original?.Select(c => c.ProductId) ??
+            request.Content.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("productId").GetGuid());
         var batchId = Guid.NewGuid();
         var revisionId = state.PublishedRevisionId!.Value;
         var changes = new List<StockChange>();
-        foreach (var item in request.Content.GetProperty("items").EnumerateArray())
+        foreach (var id in products)
         {
-            var id = item.GetProperty("productId").GetGuid();
             var current = stock[id];
             if (current.Status == target) return (null, null, Error(422, "invalid_batch"));
             changes.Add(new StockChange(batchId, id, current.Status, target, checked(current.StockVersion + 1)));
@@ -63,7 +67,7 @@ internal sealed partial class OperationJournal
             items.Add(new(current.ProductId, current.StockVersion, current.Status));
         }
         var created = clock.GetUtcNow().ToUnixTimeSeconds();
-        db.Add(new StockBatch(batchId, author, request.OperationId, revisionId, sequence, created, null));
+        db.Add(new StockBatch(batchId, author, request.OperationId, revisionId, sequence, created, original?[0].BatchId));
         db.AddRange(changes);
         return (OperationSuccess.Batch(batchId, revisionId, sequence, items), created, null);
     }

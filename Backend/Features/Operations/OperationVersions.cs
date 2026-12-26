@@ -69,6 +69,12 @@ internal static class OperationVersions
                 if (!expected.TryAdd(product, version)) return Error(422, "invalid_batch");
             }
         }
+        return await CheckExpectedAsync(db, revision, expected, token);
+    }
+
+    internal static async Task<IResult?> CheckExpectedAsync(BakedWithLoveDbContext db, Guid revision,
+        Dictionary<Guid, long> expected, CancellationToken token)
+    {
         if (expected.Count == 0) return Error(422, "invalid_batch");
 
         var ids = expected.Keys.ToArray();

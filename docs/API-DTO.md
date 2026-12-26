@@ -82,7 +82,11 @@ POST /api/admin/availability/batches exige operationId y revisionId UUID no vac�
 }
 ```
 
-T05-B devuelve 201 con el resultado del lote. Reordenar items conserva la intención. La reversión queda pendiente para T05-C. Deshacer recibe operationId y revisionId. El servidor compara las versiones vigentes con las resultantes del lote identificado por la ruta y recupera los estados previos con versiones nuevas. Una sola discrepancia cancela todo. El lote no modifica draftVersion ni revisionId. Una repetición idéntica del mismo autor devuelve la respuesta registrada sin incrementar sequence.
+POST /api/admin/availability/batches/{id}/undo recibe solo operationId y revisionId, ambos UUID no vacíos. El id de ruta identifica el lote original. T05-C devuelve 201 con la misma estructura que T05-B. batchId identifica la compensación, sequence avanza una vez e items contiene estados restaurados y versiones incrementadas. La compensación conserva revisionId y draftVersion.
+
+Tras revalidar sesión y permiso, una repetición equivalente del autor reproduce el resultado vigente antes de evaluar las precondiciones. Cambiar de lote o revisión con la misma clave, o reutilizar una clave vencida, devuelve 409 operation_conflict. La expiración del recibo original no impide deshacer con una clave nueva.
+
+Para una intención nueva rigen los [rechazos del lote](API-CONTRACTS.md#L130). Se exige coincidencia entre la revisión solicitada, la del lote y la publicada (409 revision_conflict). Si falta un producto, dejó de ser elegible o cambió de versión, se rechaza todo con 409 stock_conflict y conflictingProductIds, incluso si recuperó el mismo estado. Un cambio ajeno al lote puede avanzar sequence sin invalidarlo. Un estado incompatible con el resultado histórico a igual versión devuelve 422 invalid_batch.
 
 ### Errores comprobables
 

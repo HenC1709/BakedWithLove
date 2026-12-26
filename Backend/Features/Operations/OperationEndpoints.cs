@@ -18,23 +18,26 @@ internal static class OperationEndpoints
     {
         var group = app.MapGroup("/api/admin/availability").RequireAuthorization(EditorialIdentity.Availability);
         group.MapGet("", (HttpContext http, OperationJournal journal) => journal.ReadAvailabilityAsync(http));
-        group.MapPost("/batches", CreateBatch);
+        group.MapPost("/batches", (HttpContext http, OperationJournal journal) =>
+            ReadBatch<AvailabilityBatchInput>(http, body => journal.CreateBatchAsync(http, body)));
+        group.MapPost("/batches/{id}/undo", (HttpContext http, string id, OperationJournal journal) =>
+            ReadBatch<AvailabilityUndoInput>(http, body => journal.UndoBatchAsync(http, id, body)));
     }
 
-    private static async Task<IResult> CreateBatch(HttpContext http, OperationJournal journal)
+    private static async Task<IResult> ReadBatch<T>(HttpContext http, Func<T, Task<IResult>> execute) where T : class
     {
         static IResult Invalid() => OperationJournal.Error(400, "invalid_request");
         if (!http.Request.HasJsonContentType()) return Invalid();
-        AvailabilityBatchInput? body;
+        T? body;
         try
         {
-            body = await http.Request.ReadFromJsonAsync<AvailabilityBatchInput>(BatchInput, http.RequestAborted);
+            body = await http.Request.ReadFromJsonAsync<T>(BatchInput, http.RequestAborted);
         }
         catch (Exception error) when (error is JsonException or InvalidOperationException)
         {
             return Invalid();
         }
-        return body == null ? Invalid() : await journal.CreateBatchAsync(http, body);
+        return body == null ? Invalid() : await execute(body);
     }
 
     internal static void MapOperationRecovery(this WebApplication app)
