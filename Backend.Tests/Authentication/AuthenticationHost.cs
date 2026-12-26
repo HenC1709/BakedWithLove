@@ -112,6 +112,7 @@ public sealed partial class DataProtectionTests
         app.MapEditorialAuthentication();
         app.MapDraftLifecycle();
         app.MapOperationRecovery();
+        app.MapAvailability();
         testRoutes?.Invoke(app);
         foreach (var permission in new[] { EditorialIdentity.Edit, EditorialIdentity.Publish, EditorialIdentity.Availability })
             app.MapGet("/api/admin/probe/" + permission, () => Results.NoContent()).RequireAuthorization(permission);

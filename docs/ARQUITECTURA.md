@@ -66,6 +66,10 @@ La comparación usa el contenido que prepara MenuRevision.Prepare y la proyecci�
 
 [MenuRevision.RetainsEntry](../Backend/Features/Publishing/MenuRevision.cs) conserva las fichas incluidas y las que tienen existencias, incluso retiradas. La [comparación](../Backend/Features/Publishing/DraftDto.Preview.cs) aplica la misma regla antes de comparar contenido y orden. La instantánea ya validó que solo las fichas sin existencias tienen initialAvailability. Así, la vista previa reconoce las altas retiradas sin consultar el estado operativo ni exigir que las fichas estén completas. El listado privado conserva todas las fichas.
 
+**S8-T05-A.** GET /api/admin/availability comparte con borrador y vista previa la [lectura privada](../Backend/Features/Operations/OperationJournal.ReadDraft.cs). La validación de sesión fija la instantánea WAL en una conexión de solo lectura. El journal exige availability y vuelve a comprobar el vencimiento tras materializar la respuesta. Una vez autorizado, lee SiteState y emplea el [lector de la revisión publicada](../Backend/Data/PublicMenuReader.cs) dentro de esa misma transacción. El catálogo público sigue abriendo su propia instantánea sin consultar Identity y conserva su DTO.
+
+La selección procede de VisibleProducts sin filtro de franja. El estado y la versión de cada producto provienen de la misma fila de Availability. El GET descarta la respuesta completa si la publicación es inválida o falta una disponibilidad. Se distingue el fallo de autenticación privada de la falta de publicación válida según [los errores del contrato](API-DTO.md#L93). No se incorporaron capacidades de escritura.
+
 ### T07-D1 · Cookies y antifalsificación
 
 [EditorialAuthentication](../Backend/Features/Authentication/EditorialAuthentication.cs) usa el proveedor de T07-C para ambas cookies. La variable opcional `Authentication__LifetimeHours` admite horas enteras positivas dentro del intervalo representable. Al omitirla se aplican ocho horas. La emisión fija el vencimiento absoluto, desactiva persistencia y renovación incluso si el llamador solicita otra duración. La configuración inválida mantiene cerrado el acceso privado.

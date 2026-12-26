@@ -66,7 +66,9 @@ Las rutas relativas se interpretan según [API-CONTRACTS](API-CONTRACTS.md). Las
 
 ### Disponibilidad independiente
 
-GET availability devuelve revisionId, sequence e items con productId, name, availability y stockVersion. Solo intervienen productos incluidos en la revisión activa. Se permite un lote de un elemento. El [ejemplo de lote](API-CONTRACTS.md) muestra una petición y un conflicto. La siguiente respuesta ilustra el caso alternativo de éxito con ambas versiones vigentes y ambos productos previamente disponibles.
+GET availability devuelve revisionId, sequence e items con productId, name, availability y stockVersion. Cada producto incluido en la revisión pública activa aparece una vez en orden de Position y luego ProductId. Los estados son available y soldOut. La consulta requiere únicamente availability y no devuelve datos del borrador.
+
+Se permite un lote de un elemento. El [ejemplo de lote](API-CONTRACTS.md) muestra una petición y un conflicto. La siguiente respuesta ilustra el caso alternativo de éxito con ambas versiones vigentes y ambos productos previamente disponibles.
 
 ```json
 {

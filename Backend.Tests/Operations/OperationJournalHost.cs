@@ -90,7 +90,7 @@ public sealed partial class DataProtectionTests
         internal HttpClient NewClient() => HttpsClient(App, certificate, new CookieContainer());
 
         internal async Task Start(DataProtectionTests owner, bool catalog = false, bool lifecycle = false,
-            bool publisher = false)
+            bool publisher = false, long firstStockVersion = 0)
         {
             App = await owner.StartAuthentication(certificate, interceptor: Probe,
                 operationClock: () => ResultClock ?? clock, testRoutes: app =>
@@ -116,18 +116,18 @@ public sealed partial class DataProtectionTests
                 var changes = App.Services.GetRequiredService<EditorialSecurityChanges>();
                 foreach (var permission in new[] { "availability", "publish" })
                     Assert.True((await changes.SetPermissionAsync(Account, permission, true, default)).Succeeded);
-                await SeedDraft();
+                await SeedDraft(firstStockVersion);
             }
             Client = HttpsClient(App, certificate, Cookies);
             await LoginAsEditor(Client);
             Client.DefaultRequestHeaders.Add("X-CSRF-TOKEN", await RequestToken(Client));
         }
 
-        internal async Task SeedDraft()
+        internal async Task SeedDraft(long firstStockVersion = 0)
         {
             await using var scope = App.Services.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<BakedWithLoveDbContext>();
-            await MenuData.Seed(db);
+            await MenuData.Seed(db, firstStockVersion);
             var state = await db.Set<SiteState>().SingleAsync();
             DraftId = state.DraftRevisionId!.Value;
             RevisionId = state.PublishedRevisionId!.Value;

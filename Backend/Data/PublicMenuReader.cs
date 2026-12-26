@@ -1,5 +1,4 @@
 using BakedWithLove.Api.Data.Entities;
-using BakedWithLove.Api.Features.Availability;
 using BakedWithLove.Api.Features.Catalog;
 using BakedWithLove.Api.Features.Publishing;
 using BakedWithLove.Api.Features.Scheduling;
@@ -26,6 +25,19 @@ internal static class PublicMenuReader
         // El primer SELECT fija tanto el puntero editorial como la secuencia operativa.
         var state = await db.Set<SiteState>().AsNoTracking().SingleAsync(token);
         var instant = clock.GetUtcNow();
+        var (revision, schedule, stock) = await db.ReadPublishedSnapshotAsync(state, token);
+        var menu = PublicMenuDto.Create(revision, state.Sequence, instant, schedule,
+            stock.ToDictionary(pair => pair.Key, pair => pair.Value.Status), slot);
+        await snapshot.CommitAsync(token);
+        return menu;
+    }
+
+    // El lector público y el administrativo fijan su propia instantánea antes de leer SiteState.
+    internal static async Task<(MenuRevision Revision, BusinessSchedule Schedule, Dictionary<Guid, Stock> Stock)>
+        ReadPublishedSnapshotAsync(this BakedWithLoveDbContext db, SiteState state, CancellationToken token)
+    {
+        if (db.Database.CurrentTransaction == null)
+            throw new InvalidOperationException("Se requiere una instantánea de lectura.");
         if (state.Id != 1 || state.Sequence < 0 || state.PublishedRevisionId is not Guid id
             || id == Guid.Empty || id == state.DraftRevisionId)
             throw new InvalidOperationException("Estado público inválido.");
@@ -50,8 +62,8 @@ internal static class PublicMenuReader
         var stock = await (from item in db.Set<Stock>().AsNoTracking()
                            join entry in db.Set<ProductEntryRow>() on item.ProductId equals entry.ProductId
                            where entry.RevisionId == id
-                           select new { item.ProductId, item.Status })
-            .ToDictionaryAsync(s => s.ProductId, s => s.Status, token);
+                           select item)
+            .ToDictionaryAsync(s => s.ProductId, token);
         if (assignments.Any(a => !a.Exists || !stock.ContainsKey(a.ProductId)))
             throw new InvalidOperationException("Asignación sin referencia válida.");
 
@@ -60,7 +72,7 @@ internal static class PublicMenuReader
         {
             var e = result.Entry;
             if (!result.ProductExists || e.Position < 0 || (e.Visibility == Visibility.Included && !result.PhotoValid)
-                || !stock.TryGetValue(e.ProductId, out var status) || !Enum.IsDefined(status))
+                || !stock.TryGetValue(e.ProductId, out var current) || !Enum.IsDefined(current.Status) || current.StockVersion < 0)
                 throw new InvalidOperationException("Ficha publicada inconsistente.");
             items.Add(RevisionMapping.ToItem(e, slots[e.ProductId]));
         }
@@ -71,8 +83,6 @@ internal static class PublicMenuReader
         var exceptions = await db.Set<SpecialDay>().AsNoTracking()
             .Where(d => EF.Property<Guid>(d, "RevisionId") == id).ToListAsync(token);
         var schedule = RevisionMapping.ToSchedule(row, week, exceptions);
-        var menu = PublicMenuDto.Create(revision, state.Sequence, instant, schedule, stock, slot);
-        await snapshot.CommitAsync(token);
-        return menu;
+        return (revision, schedule, stock);
     }
 }

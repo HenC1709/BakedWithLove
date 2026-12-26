@@ -112,11 +112,13 @@ internal static class MenuData
     private static readonly Guid Hidden = Guid.NewGuid();
     private static readonly DateTime Created = new(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc);
 
-    internal static async Task Seed(BakedWithLoveDbContext db)
+    internal static async Task Seed(BakedWithLoveDbContext db, long firstStockVersion = 0)
     {
+        var first = new Stock(First, StockStatus.SoldOut);
         db.AddRange(new Product(First), new Product(Second), new Product(Hidden),
-            new Stock(First, StockStatus.SoldOut), new Stock(Second, StockStatus.Available),
+            first, new Stock(Second, StockStatus.Available),
             new Stock(Hidden, StockStatus.Available), new Photo(PhotoId, "secret-key", "webp", 100, 100, 500, true));
+        db.Entry(first).Property(s => s.StockVersion).CurrentValue = firstStockVersion;
         await db.SaveChangesAsync();
         var state = await db.Set<SiteState>().SingleAsync();
         state.PublishedRevisionId = await AddVersion(db, "A");

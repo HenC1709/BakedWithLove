@@ -44,4 +44,5 @@ app.MapPublicMenu();
 app.MapEditorialAuthentication();
 app.MapDraftLifecycle();
 app.MapOperationRecovery();
+app.MapAvailability();
 app.Run();
