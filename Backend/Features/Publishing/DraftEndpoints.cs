@@ -31,6 +31,8 @@ internal static partial class DraftEndpoints
         draft.MapPut("/products/{id}", (HttpContext http, OperationJournal journal, string id) => EditProduct(http, journal, id));
         draft.MapPatch("/products/{id}/visibility", EditVisibility);
         draft.MapPut("/schedule", EditSchedule);
+        app.MapGet("/api/admin/publications", (HttpContext http, OperationJournal journal) =>
+            journal.ReadPublicationsAsync(http)).RequireAuthorization(EditorialIdentity.Publish);
         app.MapPost("/api/admin/publications", PublishAsync).RequireAuthorization(EditorialIdentity.Publish);
     }
 

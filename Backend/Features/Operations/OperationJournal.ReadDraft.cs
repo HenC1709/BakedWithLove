@@ -11,6 +11,17 @@ namespace BakedWithLove.Api.Features.Operations;
 
 internal sealed partial class OperationJournal
 {
+    internal Task<IResult> ReadPublicationsAsync(HttpContext context) =>
+        ReadSnapshotAsync(context, EditorialIdentity.Publish, async (db, state, token) =>
+        {
+            var items = await db.Set<Revision>().AsNoTracking()
+                .Where(r => r.PublishedAtUtc != null && r.Id != state.PublishedRevisionId)
+                .OrderByDescending(r => r.PublishedAtUtc).ThenBy(r => r.Id)
+                .Select(r => new { revisionId = r.Id, publishedAt = r.PublishedAtUtc, authorId = r.AuthorId })
+                .ToArrayAsync(token);
+            return Results.Ok(new { items });
+        });
+
     internal Task<IResult> ReadAvailabilityAsync(HttpContext context) =>
         ReadSnapshotAsync(context, EditorialIdentity.Availability, async (db, state, token) =>
         {
