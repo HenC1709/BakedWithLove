@@ -8,7 +8,7 @@ namespace BakedWithLove.Api.Features.Publishing;
 
 internal static partial class DraftEndpoints
 {
-    private sealed record Create(Guid OperationId);
+    private sealed record Create(Guid OperationId, JsonElement SourceRevisionId = default);
     private sealed record Discard(Guid OperationId, Guid DraftId, long DraftVersion);
     private sealed record Publish(Guid OperationId, Guid DraftId, long DraftVersion, Guid? BaseRevisionId);
 
@@ -78,7 +78,17 @@ internal static partial class DraftEndpoints
             {
                 var body = await http.Request.ReadFromJsonAsync<Create>(Input, http.RequestAborted);
                 if (body == null || body.OperationId == Guid.Empty) return Invalid();
-                command = new(body.OperationId, "draft.create", "draft", JsonSerializer.SerializeToElement(new { }));
+                if (body.SourceRevisionId.ValueKind == JsonValueKind.Undefined)
+                    command = new(body.OperationId, "draft.create", "draft", JsonSerializer.SerializeToElement(new { }));
+                else
+                {
+                    if (body.SourceRevisionId.ValueKind != JsonValueKind.String ||
+                        !body.SourceRevisionId.TryGetGuid(out var sourceRevisionId) || sourceRevisionId == Guid.Empty)
+                        return Invalid();
+                    command = new(body.OperationId, "draft.restore", "draft", JsonSerializer.SerializeToElement(new { sourceRevisionId }));
+                    if (!OperationRequest.Allows(http.User, command.Kind))
+                        return OperationJournal.Error(403, "forbidden");
+                }
             }
         }
         catch (Exception error) when (error is JsonException or InvalidOperationException)

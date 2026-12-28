@@ -16,7 +16,7 @@ internal static class OperationVersions
     {
         var body = request.Content;
         if (request.Kind == "photo.create") return null;
-        if (request.Kind == "draft.create")
+        if (request.Kind is "draft.create" or "draft.restore")
             return state.DraftRevisionId == null ? null : Error(409, "draft_conflict");
 
         if (request.Kind is "availability.batch" or "availability.undo")
@@ -104,7 +104,7 @@ internal static class OperationVersions
         _ => "draft_conflict"
     });
 
-    private static bool Id(JsonElement value, string name, out Guid id)
+    internal static bool Id(JsonElement value, string name, out Guid id)
     {
         id = default;
         return value.ValueKind == JsonValueKind.Object && value.TryGetProperty(name, out var field)

@@ -7,7 +7,6 @@ using Stock = BakedWithLove.Api.Features.Availability.Availability;
 
 namespace BakedWithLove.Api.Features.Operations;
 
-// La instantánea es de la publicación vigente al crear, o del borrador activo al editar.
 internal sealed record DraftSnapshot(Guid Id, Guid? BaseRevisionId, Guid? RestoredFromId, long DraftVersion,
     IReadOnlyList<DraftItem> Items, BusinessSchedule Schedule);
 
@@ -30,27 +29,42 @@ internal sealed partial class OperationJournal
         BakedWithLoveDbContext db, SiteState state, OperationRequest request, string author,
         DraftChange decide, CancellationToken token)
     {
-        if (request.Kind is not ("draft.create" or "draft.discard" or "product.create"
+        if (request.Kind is not ("draft.create" or "draft.restore" or "draft.discard" or "product.create"
             or "product.replace" or "product.visibility" or "schedule.replace"))
             return (null, Error(400, "invalid_request"));
 
-        var creating = request.Kind == "draft.create";
-        if (creating && request.Content.TryGetProperty("sourceRevisionId", out _))
+        var restoring = request.Kind == "draft.restore";
+        var creating = restoring || request.Kind == "draft.create";
+        if (!restoring && request.Content.TryGetProperty("sourceRevisionId", out _))
             return (null, Error(400, "invalid_request"));
-        var id = creating ? state.PublishedRevisionId : state.DraftRevisionId;
-        var row = id is Guid key ? await db.Set<Revision>().FindAsync([key], token) : null;
-        if (id != null && (row == null || row.PublishedAtUtc.HasValue != creating))
-            return (null, Unavailable());
+        Guid? restoredFrom = null;
+        if (restoring)
+        {
+            if (!OperationVersions.Id(request.Content, "sourceRevisionId", out var sourceId))
+                return (null, Error(400, "invalid_request"));
+            if (sourceId == state.PublishedRevisionId) return (null, Error(409, "revision_conflict"));
+            restoredFrom = sourceId;
+        }
 
+        var id = creating ? restoredFrom ?? state.PublishedRevisionId : state.DraftRevisionId;
+        Revision? row;
         DraftSnapshot? snapshot;
         try
         {
+            row = id is Guid key ? await db.Set<Revision>().FindAsync([key], token) : null;
+            if (id != null && (row == null || row.PublishedAtUtc.HasValue != creating))
+                return (null, restoring ? Error(404, "not_found") : Unavailable());
+            if (restoring && !await ValidSourceAsync(db, row!, token))
+                return (null, Error(503, "publication_unavailable"));
             snapshot = row == null ? null : await SnapshotAsync(db, row, token);
+            if (restoring && !snapshot!.Items.Any(i => i.Visibility == Visibility.Included))
+                return (null, Error(503, "publication_unavailable"));
         }
-        catch (Exception error) when (error is ArgumentException or InvalidOperationException)
+        catch (Exception error) when (error is ArgumentException or InvalidOperationException ||
+            restoring && error is FormatException or InvalidCastException or OverflowException)
         {
             // Datos almacenados incoherentes. No atribuirlos al formulario ni preparar cambios.
-            return (null, Unavailable());
+            return (null, restoring ? Error(503, "publication_unavailable") : Unavailable());
         }
         var decision = decide(snapshot);
         switch (decision)
@@ -61,10 +75,10 @@ internal sealed partial class OperationJournal
                 var schedule = snapshot?.Schedule ?? create.InitialSchedule;
                 if (schedule == null || (snapshot != null && create.InitialSchedule != null))
                     return (null, Error(400, "invalid_request"));
-                var draft = new MenuDraft(Guid.NewGuid(), id, null, 0, snapshot?.Items ?? []);
+                var draft = new MenuDraft(Guid.NewGuid(), state.PublishedRevisionId, restoredFrom, 0, snapshot?.Items ?? []);
                 db.AddDraft(draft, schedule, author, clock.GetUtcNow().UtcDateTime);
                 state.DraftRevisionId = draft.Id;
-                return (OperationSuccess.CreatedDraft(draft.Id, draft.DraftVersion, id), null);
+                return (OperationSuccess.CreatedDraft(draft.Id, draft.DraftVersion, draft.BaseRevisionId), null);
             case DraftDecision.Discard when request.Kind == "draft.discard":
                 state.DraftRevisionId = null;
                 db.Remove(row!);
@@ -93,6 +107,21 @@ internal sealed partial class OperationJournal
         return (request.Kind == "product.create" && decision is DraftDecision.SaveProduct added
             ? OperationSuccess.Product(row.Id, row.DraftVersion, added.Item.Product.ProductId)
             : OperationSuccess.Draft(row.Id, row.DraftVersion), null);
+    }
+
+    private static async Task<bool> ValidSourceAsync(BakedWithLoveDbContext db, Revision source, CancellationToken token)
+    {
+        if (source.PublishedAtUtc < source.CreatedAtUtc || source.DraftVersion < 0) return false;
+        foreach (var reference in new[] { source.BaseRevisionId, source.RestoredFromId })
+            if (reference is Guid id && (id == source.Id ||
+                !await db.Set<Revision>().AnyAsync(r => r.Id == id && r.PublishedAtUtc != null, token)))
+                return false;
+
+        var entries = db.Set<ProductEntryRow>().Where(e => e.RevisionId == source.Id);
+        if (await entries.AnyAsync(e => e.Position < 0 || !db.Set<Product>().Any(p => p.Id == e.ProductId), token))
+            return false;
+        return !await db.Set<ProductSlot>().AnyAsync(s => s.RevisionId == source.Id &&
+            (!entries.Any(e => e.ProductId == s.ProductId) || !db.Set<Slot>().Any(slot => slot.Code == s.Slot)), token);
     }
 
     private static IResult Rejection(DraftDecision.Reject rejected)

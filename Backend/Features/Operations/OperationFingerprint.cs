@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text.Json;
 using BakedWithLove.Api.Features.Authentication;
@@ -10,12 +11,16 @@ internal sealed record OperationRequest(Guid OperationId, string Kind, string Re
 {
     internal static string? Permission(string? kind) => kind switch
     {
-        "draft.create" or "draft.discard" or "product.create" or "product.replace" or "product.visibility"
+        "draft.create" or "draft.restore" or "draft.discard" or "product.create" or "product.replace" or "product.visibility"
             or "schedule.replace" or "gallery.replace" or "site.replace" or "photo.create" => EditorialIdentity.Edit,
         "publication.create" => EditorialIdentity.Publish,
         "availability.batch" or "availability.undo" => EditorialIdentity.Availability,
         _ => null
     };
+
+    internal static bool Allows(ClaimsPrincipal principal, string? kind) =>
+        Permission(kind) is { } permission && principal.HasClaim(EditorialIdentity.PermissionClaim, permission)
+        && (kind != "draft.restore" || principal.HasClaim(EditorialIdentity.PermissionClaim, EditorialIdentity.Publish));
 }
 
 internal static class OperationFingerprint

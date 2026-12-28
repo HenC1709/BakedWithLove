@@ -35,8 +35,9 @@ internal sealed partial class OperationJournal(IServiceScopeFactory scopes,
     private async Task<IResult> RunAsync(HttpContext context, Guid id, OperationRequest? request, Change? change,
         DraftChange? draftChange)
     {
-        var permission = OperationRequest.Permission(request?.Kind);
-        if (id == Guid.Empty || request != null && permission == null) return Error(400, "invalid_request");
+        if (id == Guid.Empty || request != null && OperationRequest.Permission(request.Kind) == null)
+            return Error(400, "invalid_request");
+        if (request?.Kind == "draft.restore" && draftChange == null) return Error(400, "invalid_request");
         var undo = request?.Kind == "availability.undo" && request.Resource.StartsWith(BatchResource + "/", StringComparison.Ordinal);
         if ((undo || request?.Kind == "publication.create" || request is { Kind: "availability.batch", Resource: BatchResource })
             && (change != null || draftChange != null))
@@ -62,18 +63,14 @@ internal sealed partial class OperationJournal(IServiceScopeFactory scopes,
             await using var transaction = await db.Database.BeginTransactionAsync(token);
             if (!await validator.IsCurrentAsync(principal, expiry, ticketClock, token))
                 return RejectSession(context, options);
-            if (permission != null && !principal.HasClaim(EditorialIdentity.PermissionClaim, permission))
+            if (request != null && !OperationRequest.Allows(principal, request.Kind))
                 return Error(403, "forbidden");
 
             var row = await db.Set<Operation>().AsNoTracking()
                 .SingleOrDefaultAsync(o => o.AuthorId == author && o.OperationId == id, token);
             var expired = row != null && IsExpired(row, clock.GetUtcNow());
-            if (row != null && !expired)
-            {
-                var originalPermission = OperationRequest.Permission(row.Kind);
-                if (originalPermission == null || !principal.HasClaim(EditorialIdentity.PermissionClaim, originalPermission))
-                    return Error(403, "forbidden");
-            }
+            if (row != null && !expired && !OperationRequest.Allows(principal, row.Kind))
+                return Error(403, "forbidden");
 
             if (request == null)
             {
