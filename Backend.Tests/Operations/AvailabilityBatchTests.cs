@@ -79,6 +79,36 @@ public sealed partial class DataProtectionTests
     }
 
     [Fact]
+    public async Task ConfirmedSoldOutSurvivesBogotaMidnightWithoutAnotherWrite()
+    {
+        var clock = new TicketClock { Now = new DateTimeOffset(2027, 1, 1, 4, 59, 59, TimeSpan.Zero) };
+        await using var scenario = new OperationScenario { ResultClock = clock };
+        await scenario.Start(this, catalog: true, lifecycle: true);
+        var client = scenario.Client;
+        var batch = new AvailabilityBatchInput(scenario.Id, scenario.RevisionId, "soldOut", [new(MenuData.Second, 0)]);
+        var result = await ConfirmBatch(client, batch, 8);
+
+        async Task CheckMenu(DateOnly date)
+        {
+            await using var scope = scenario.App.Services.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<BakedWithLoveDbContext>();
+            var menu = await db.ReadPublicMenuAsync(null, clock, default);
+            Assert.Equal(date, menu.Service.LocalDate);
+            Assert.Equal(scenario.RevisionId, menu.RevisionId);
+            Assert.Equal(8, menu.Sequence);
+            Assert.Equal("soldOut", Assert.Single(menu.Products, p => p.Id == MenuData.Second).Availability);
+        }
+
+        var before = await ReadAvailability(client);
+        await CheckMenu(new DateOnly(2026, 12, 31));
+        clock.Now = clock.Now.AddSeconds(1);
+        await CheckMenu(new DateOnly(2027, 1, 1));
+        Assert.Equal(before.GetRawText(), (await ReadAvailability(client)).GetRawText());
+        await CheckBatchReceipt(client, batch, result);
+        await CheckStockAudit(scenario, 8, 1, 1);
+    }
+
+    [Fact]
     public async Task AvailabilityBatchSingleAndMultipleMatchMenuAuditAndOriginalReceipts()
     {
         await using var scenario = new OperationScenario();

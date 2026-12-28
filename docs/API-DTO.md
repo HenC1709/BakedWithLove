@@ -45,7 +45,7 @@ Rechazar fechas imposibles, repetidas o contradictorias con 422 invalid_schedule
 
 ## Sesión y mutaciones
 
-En S7 se implementan las cuatro rutas de autenticación. La sesión expone únicamente `userId` y `permissions`. El identificador de sesión, el sello y los códigos de recuperación quedan fuera de los DTO HTTP. El alta y la recuperación se realizan por consola. Los contratos de escritura comercial siguientes corresponden a fases posteriores.
+En S7 se implementan las cuatro rutas de autenticación. La sesión expone únicamente `userId` y `permissions`. El identificador de sesión, el sello y los códigos de recuperación quedan fuera de los DTO HTTP. El alta y la recuperación se realizan por consola. En S8 están habilitadas las operaciones de carta, horario y disponibilidad. Galería, sitio y entrega o carga de fotos quedan para S10.
 
 Las rutas relativas se interpretan según [API-CONTRACTS](API-CONTRACTS.md). Las lecturas correctas devuelven 200. Los comandos devuelven 200 con resultado salvo creación (201) o ausencia de cuerpo (204).
 
@@ -68,21 +68,21 @@ Las rutas relativas se interpretan según [API-CONTRACTS](API-CONTRACTS.md). Las
 
 GET availability devuelve revisionId, sequence e items con productId, name, availability y stockVersion. Cada producto incluido en la revisión pública activa aparece una vez en orden de Position y luego ProductId. Los estados son available y soldOut. La consulta requiere únicamente availability y no devuelve datos del borrador.
 
-POST /api/admin/availability/batches exige operationId y revisionId UUID no vacíos, availability (available o soldOut) e items con productId UUID no vacío y stockVersion entero no negativo. Se rechazan campos desconocidos o repetidos. El cambio individual usa un solo elemento. El [ejemplo de lote](API-CONTRACTS.md) muestra una petición y un conflicto. La siguiente respuesta ilustra el caso alternativo de éxito con ambas versiones vigentes y ambos productos previamente disponibles.
+POST /api/admin/availability/batches exige operationId y revisionId UUID no vacíos, availability (available o soldOut) e items con productId UUID no vacío y stockVersion entero no negativo. Se rechazan campos desconocidos o repetidos. El cambio individual usa un solo elemento. Reordenar los mismos pares de producto y versión conserva la intención del lote. Una repetición autorizada con recibo vigente devuelve el resultado original antes de reevaluar las versiones. El [ejemplo de lote](API-CONTRACTS.md) muestra una petición y un conflicto. La siguiente respuesta ilustra el caso alternativo de éxito con ambas versiones vigentes y ambos productos previamente disponibles.
 
 ```json
 {
-  "batchId": "b1",
-  "revisionId": "r7",
+  "batchId": "a149090c-7978-4ec5-bae2-b8abd7111011",
+  "revisionId": "a149090c-7978-4ec5-bae2-b8abd7111007",
   "sequence": 24,
   "items": [
-    { "productId": "p3", "stockVersion": 5, "availability": "soldOut" },
-    { "productId": "p2", "stockVersion": 10, "availability": "soldOut" }
+    { "productId": "a149090c-7978-4ec5-bae2-b8abd7111003", "stockVersion": 5, "availability": "soldOut" },
+    { "productId": "a149090c-7978-4ec5-bae2-b8abd7111002", "stockVersion": 10, "availability": "soldOut" }
   ]
 }
 ```
 
-POST /api/admin/availability/batches/{id}/undo recibe solo operationId y revisionId, ambos UUID no vacíos. El id de ruta identifica el lote original. T05-C devuelve 201 con la misma estructura que T05-B. batchId identifica la compensación, sequence avanza una vez e items contiene estados restaurados y versiones incrementadas. La compensación conserva revisionId y draftVersion.
+POST /api/admin/availability/batches/{id}/undo recibe solo operationId y revisionId, ambos UUID no vacíos. El id de ruta identifica el lote original. T05-C devuelve 201 con la misma estructura que T05-B. batchId identifica la compensación, sequence avanza una vez e items contiene estados restaurados y versiones incrementadas. La publicación y la versión del borrador permanecen intactas. La respuesta no incluye draftVersion.
 
 Tras revalidar sesión y permiso, una repetición equivalente del autor reproduce el resultado vigente antes de evaluar las precondiciones. Cambiar de lote o revisión con la misma clave, o reutilizar una clave vencida, devuelve 409 operation_conflict. La expiración del recibo original no impide deshacer con una clave nueva.
 
@@ -94,4 +94,8 @@ ProblemDetails incluye status, title y code. El contrato distingue 400 invalid_r
 
 En POST /api/auth/login, `429 rate_limited` utiliza ProblemDetails con status, title y code. Leer Retry-After como segundos enteros positivos antes de volver a solicitar el acceso. El valor expresa el tiempo restante redondeado hacia arriba al agotar la ventana o el límite de particiones. Cuando ambas verificaciones están ocupadas, un segundo es una recomendación de reintento, sin reserva de capacidad. El cuerpo omite la IP, la cuenta y los contadores.
 
-En el acceso privado, `503 authentication_unavailable` indica que el servidor no puede procesar la autenticación de forma segura. Conservar la cookie del cliente durante la incidencia y evitar tratar el fallo como credenciales incorrectas. El cuerpo omite detalles del anillo, rutas y excepciones. La falta de una publicación pública válida conserva `503 publication_unavailable`.
+En el acceso privado, `503 authentication_unavailable` puede indicar que el servidor no puede autenticar de forma segura o que la infraestructura necesaria para completar la operación está temporalmente indisponible. El panel administrativo no debe cerrar la sesión automáticamente por este código. Conservar la cookie del cliente durante la incidencia y evitar tratar el fallo como credenciales incorrectas. El cuerpo omite detalles del anillo, rutas y excepciones. La falta de una publicación pública válida conserva `503 publication_unavailable`.
+
+**Recuperación de escrituras privadas.** [OperationJournal](../Backend/Features/Operations/OperationJournal.cs#L169) también devuelve `503 authentication_unavailable` ante determinados fallos de persistencia, incluso tras validar la sesión. El código por sí solo no identifica la causa ni confirma el resultado de una escritura. Tras recuperar el servicio, comprobar la sesión, consultar `GET /api/admin/operations/{operationId}` con el mismo autor y los permisos originales y reconciliar el estado. Un 404 no prueba que el cambio fallara. Al reintentar la misma intención, conservar clave y contenido.
+
+Ante 409, volver a consultar el borrador y su versión para `draft_conflict`, la base o publicación vigente para `revision_conflict` y la disponibilidad por producto para `stock_conflict`. Usar `conflictingProductIds` cuando se identifiquen fichas en conflicto. Con `operation_conflict` revisar la intención y la vigencia de la clave antes de tomar otra decisión. Una intención distinta requiere su propio operationId.

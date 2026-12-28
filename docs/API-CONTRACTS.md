@@ -20,9 +20,9 @@ Aplicar ARQ-03 del [modelo de datos](MODELO-DATOS.md). Menu, gallery y site devu
 |---|---|
 | GET /api/menu | Una ficha por producto publicado, categorías, estado de servicio y horario. Sin filtro incluye todas las franjas aunque esté cerrado. |
 | GET /api/menu?slot=midday | Solo productos asignados a la franja solicitada, incluso fuera de servicio. Admitir morning, midday o afternoon. Vacío válido devuelve 200 con products vacío. |
-| GET /api/gallery | Fotos públicas ordenadas, destacadas primero. Categorías sin contenido omitidas. Filtrar en React sobre ese conjunto. |
-| GET /api/site | Relato, hitos, visión, ubicación, canales públicos y servicios. El horario se obtiene de menu para no duplicar reglas. |
-| GET /api/photos/{id}/{size} | Derivado autorizado para una referencia pública. Tamaños de miniatura y ampliación acordados. No aceptar rutas de disco del cliente. |
+| GET /api/gallery | S10. Fotos públicas ordenadas, destacadas primero. Categorías sin contenido omitidas. Filtrar en React sobre ese conjunto. |
+| GET /api/site | S10. Relato, hitos, visión, ubicación, canales públicos y servicios. El horario se obtiene de menu para no duplicar reglas. |
+| GET /api/photos/{id}/{size} | S10. Derivado autorizado para una referencia pública. Tamaños de miniatura y ampliación acordados. No aceptar rutas de disco del cliente. |
 
 S8-T01 devuelve `Cache-Control: no-store` en éxito y error de menu. Solo se admite un valor literal de `slot`. Un valor vacío, repetido o inválido devuelve 400 `invalid_request`. Sin publicación válida o si falla el almacenamiento se devuelve 503 `publication_unavailable`. La ruta es independiente de la sesión administrativa. Ver [evidencia local](SPRINT-08.md#implementación-y-validación-local).
 
@@ -34,7 +34,7 @@ Ejemplo sintético con un producto. weeklyHours conserva la semana habitual. tod
 
 ```json
 {
-  "revisionId": "r7",
+  "revisionId": "a149090c-7978-4ec5-bae2-b8abd7111007",
   "sequence": 23,
   "asOf": "2026-12-15T16:29:55Z",
   "service": {
@@ -56,7 +56,7 @@ Ejemplo sintético con un producto. weeklyHours conserva la semana habitual. tod
   },
   "categories": [{ "id": "drinks", "name": "Bebidas" }],
   "products": [{
-    "id": "p1",
+    "id": "a149090c-7978-4ec5-bae2-b8abd7111001",
     "name": "Ficha de prueba",
     "category": "drinks",
     "description": "Ejemplo técnico",
@@ -107,7 +107,7 @@ Referencia de [validación de identidad en cookies de ASP.NET Core](https://lear
 
 ## Operaciones privadas
 
-Rutas relativas a **/api/admin**. La API genera identificadores. Las mutaciones de negocio incluyen operationId único en el cuerpo o en un campo multipart. Comprobar operación y autor antes de reintentar. El mismo id con contenido idéntico devuelve el resultado previo y reutilizarlo para otro contenido devuelve 409. Registrar el éxito en la misma transacción que el cambio. Aplicar la ventana de siete días de [ARQ-06](MODELO-DATOS.md#arq-06--retención-y-eliminación). Conservar la clave por autor tras vencer. El intento de reutilizarla devuelve 409 operation_conflict aunque ya se haya retirado el cuerpo. El GET de una clave vencida o ajena devuelve 404. Exigir sesión vigente y permiso original para divulgar un resultado. Si se desconoce el resultado y ya no hay registro, nunca inferir que la operación falló. Si se corta la conexión, consultar la operación y reconciliar la versión antes de repetir.
+Rutas relativas a **/api/admin**. En S8 el cliente genera un UUID no vacío como operationId por intención. El servidor asigna los identificadores de los recursos nuevos. Las mutaciones de negocio incluyen operationId único en el cuerpo o en un campo multipart. Comprobar operación y autor antes de reintentar. El mismo id con contenido equivalente normalizado devuelve el resultado previo y reutilizarlo para otro contenido devuelve 409 operation_conflict con los permisos correspondientes. Registrar el éxito en la misma transacción que el cambio. Aplicar la ventana de siete días de [ARQ-06](MODELO-DATOS.md#arq-06--retención-y-eliminación). Conservar la clave por autor tras vencer. El intento de reutilizarla devuelve 409 operation_conflict aunque ya se haya retirado el cuerpo. El GET de una clave vencida o ajena devuelve 404. Exigir sesión vigente y permiso original para divulgar un resultado. Si se desconoce el resultado y ya no hay registro, nunca inferir que la operación falló. Si se corta la conexión, consultar la operación y reconciliar la versión antes de repetir.
 
 | Método y ruta | Intención y condiciones |
 |---|---|
@@ -120,8 +120,8 @@ Rutas relativas a **/api/admin**. La API genera identificadores. Las mutaciones 
 | PUT /draft/schedule | Reemplazar semana, cortes y lista de excepciones. 200 con draftId y draftVersion. Las inconsistencias comerciales devuelven 422 invalid_schedule con errores por ruta. |
 | PUT /draft/gallery | S10. Guardar orden, títulos, descripciones, destacados y referencias a fotos validadas. |
 | PUT /draft/site | S10. Guardar historia, visión y canales visibles u ocultos. Sujeto a estimación editorial. |
-| POST /photos | Recibir multipart, validar y devolver referencia privada a la foto preparada. |
-| GET /photos/{id}/{size} | Servir para revisión una foto autorizada del borrador sin habilitar su ruta pública. |
+| POST /photos | S10. Recibir multipart, validar y devolver referencia privada a la foto preparada. |
+| GET /photos/{id}/{size} | S10. Servir para revisión una foto autorizada del borrador sin habilitar su ruta pública. |
 | GET /draft/preview | Requiere edit. 200 con el borrador, su identidad, versión, base y diferencias. Las altas retiradas sin publicar permanecen en products y se excluyen de changes. Los cambios de visibilidad en fichas ya publicadas se comparan con la base. Admite cartas vacías, borradores sin cambios y fichas con precio pendiente. Sin borrador activo, 404 not_found. |
 | POST /publications | T03-C. Exige publish y antiforgery. Publica el borrador identificado por draftId, draftVersion y baseRevisionId sin exigir comprobante de vista previa. La persona que confirma queda como autora. 201 con revisionId igual a draftId y sequence. 409 draft_conflict por identidad o versión y revision_conflict por base. 422 invalid_product por ficha incompleta o invalid_publication por carta vacía o sin diferencias editoriales. |
 | GET /publications | T07-A. Exige sesión vigente y publish. Devuelve 200 con items de publicaciones históricas. Excluye la vigente y toda revisión sin publicar. Orden por fecha de publicación descendente e identificador ascendente en empates. Sin historial devuelve items vacío. Solo lectura y sin caché. |
@@ -130,7 +130,7 @@ Rutas relativas a **/api/admin**. La API genera identificadores. Las mutaciones 
 | POST /availability/batches/{id}/undo | T05-C. Sesión, availability y antiforgery. Solo el autor del lote ordinario puede deshacerlo. Devuelve 201 con un nuevo lote compensatorio. Un lote inexistente o ajeno devuelve 404 not_found. Una intención nueva sobre un lote ya revertido, un compensatorio o un historial con inconsistencias detectables devuelve 422 invalid_batch. Ver [precondiciones y reintentos](API-DTO.md#L85). |
 | GET /operations/{id} | T02-D. Recuperar el resultado confirmado del autor con sesión y permiso original vigentes. 200 con el recibo, 404 si falta, es ajeno o venció. Consultar no renueva la vigencia. |
 
-Cada escritura sobre un borrador existente requiere su id y versión actual. Responder con la versión nueva. Antes de publicar, validar de nuevo la revisión base y todos los datos. Nombre, categoría, descripción, precio final en COP y al menos una franja son obligatorios para una ficha incluida. Nunca enviar el borrador completo para cambiar existencias.
+Cada escritura sobre un borrador existente requiere su id y versión actual. Al editar, devolver la versión nueva. Descartar y publicar consumen el borrador. Antes de publicar, validar de nuevo la revisión base y todos los datos. Nombre, categoría, descripción, precio final en COP y al menos una franja son obligatorios para una ficha incluida. Nunca enviar el borrador completo para cambiar existencias.
 
 ### ARQ-08 · Fotografías y metadatos
 
@@ -149,29 +149,29 @@ Tras mostrar nombres y cantidad, Daniel confirma una vez. Estos identificadores 
 ```json
 {
   "operationId": "d32c020d-397d-43cb-b8c5-0463c950bfd2",
-  "revisionId": "r7",
+  "revisionId": "a149090c-7978-4ec5-bae2-b8abd7111007",
   "availability": "soldOut",
   "items": [
-    { "productId": "p3", "stockVersion": 4 },
-    { "productId": "p2", "stockVersion": 9 }
+    { "productId": "a149090c-7978-4ec5-bae2-b8abd7111003", "stockVersion": 4 },
+    { "productId": "a149090c-7978-4ec5-bae2-b8abd7111002", "stockVersion": 9 }
   ]
 }
 ```
 
 ### Errores
 
-Usar ProblemDetails con código estable. 400 para formato inválido o antifalsificación fallida, 401 sin sesión, 403 sin permiso, 404 recurso ausente o no público, 409 conflicto de versiones, 413 archivo demasiado grande, 422 reglas comerciales incumplidas y 503 cuando no se pueda obtener una publicación válida o procesar la autenticación privada de forma segura. Un filtro válido sin resultados no constituye un fallo de disponibilidad. No devolver excepciones internas ni secretos.
+Usar ProblemDetails con código estable. 400 para formato inválido o antifalsificación fallida, 401 sin sesión, 403 sin permiso, 404 recurso ausente o no público, 409 conflicto de versiones, 413 archivo demasiado grande, 422 reglas comerciales incumplidas y 503 cuando no se pueda obtener una publicación válida o completar una operación privada por indisponibilidad temporal de la infraestructura necesaria. `503 authentication_unavailable` puede producirse incluso tras validar correctamente la sesión. Por sí solo no indica que la sesión sea inválida y no debe provocar su cierre automático en el panel administrativo. Un filtro válido sin resultados no constituye un fallo de disponibilidad. No devolver excepciones internas ni secretos. El ejemplo muestra los campos relevantes. Interpretar `code` junto con `status` y evitar depender del texto de `title`. Ver [causas y recuperación](API-DTO.md#errores-comprobables).
 
 ```json
 {
   "status": 409,
-  "title": "La disponibilidad cambió en otro dispositivo.",
+  "title": "Conflict",
   "code": "stock_conflict",
-  "conflictingProductIds": ["p2"]
+  "conflictingProductIds": ["a149090c-7978-4ec5-bae2-b8abd7111002"]
 }
 ```
 
-En este ejemplo tampoco cambia p3. Actualizar la lista, presentar diferencias y pedir una nueva confirmación. Para fechas duplicadas, devolver 422 e identificar las posiciones de la lista afectadas antes de construir el calendario.
+En este ejemplo tampoco cambia el primer producto. Actualizar la lista, presentar diferencias y pedir una nueva confirmación. Para fechas duplicadas, devolver 422 e identificar las posiciones de la lista afectadas antes de construir el calendario.
 
 ### Contingencia
 
