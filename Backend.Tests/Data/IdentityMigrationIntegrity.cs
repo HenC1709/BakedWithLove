@@ -6,7 +6,7 @@ namespace BakedWithLove.Api.Tests.Data;
 
 public sealed partial class IdentityMigrationTests
 {
-    private void Verify(bool identity, bool sessions = false)
+    private void Verify(bool identity, bool sessions = false, bool commercial = false)
     {
         Assert.Equal(1L, Scalar("PRAGMA foreign_keys"));
         Assert.Equal("wal", Scalar("PRAGMA journal_mode"));
@@ -23,17 +23,18 @@ public sealed partial class IdentityMigrationTests
         Assert.Equal(0L, Scalar("SELECT count(*) FROM sqlite_temp_schema WHERE name GLOB 'bwl_*'"));
         Assert.Equal(0L, Scalar("SELECT count(*) FROM sqlite_schema WHERE name GLOB 'bwl_*'"));
         Assert.Equal(0L, Scalar("SELECT count(*) FROM __EFMigrationsLock"));
-        string[] expected = sessions ? [CatalogSchema.Initial, CatalogSchema.Identity, CatalogSchema.Sessions]
+        string[] expected = commercial ? [CatalogSchema.Initial, CatalogSchema.Identity, CatalogSchema.Sessions, CatalogSchema.Commercial]
+            : sessions ? [CatalogSchema.Initial, CatalogSchema.Identity, CatalogSchema.Sessions]
             : identity ? [CatalogSchema.Initial, CatalogSchema.Identity] : [CatalogSchema.Initial];
         Assert.Equal(expected, db.Database.GetAppliedMigrations().ToArray());
 
-        var model = sessions ? db.Model.GetRelationalModel()
+        var model = commercial ? db.Model.GetRelationalModel() : sessions ? CatalogSchema.SessionsModel(db)
             : identity ? CatalogSchema.IdentityModel(db) : CatalogSchema.InitialModel(db);
-        Assert.Equal(sessions ? 15L : identity ? 14L : 10L, Scalar("""
+        Assert.Equal(commercial ? 18L : sessions ? 15L : identity ? 14L : 10L, Scalar("""
             SELECT count(*) FROM sqlite_schema WHERE type='table'
             AND name NOT GLOB 'sqlite_*' AND name NOT GLOB '__EF*'
             """));
-        Assert.Equal(sessions ? 17L : identity ? 16L : 12L, Scalar("""
+        Assert.Equal(commercial ? 23L : sessions ? 17L : identity ? 16L : 12L, Scalar("""
             SELECT count(*) FROM sqlite_schema s JOIN pragma_foreign_key_list(s.name) f
             WHERE s.type='table' AND f.seq=0
             """));
@@ -61,7 +62,7 @@ public sealed partial class IdentityMigrationTests
             }
         }
 
-        Assert.Equal(sessions ? 15L : identity ? 13L : 8L, Scalar("SELECT count(*) FROM sqlite_schema WHERE type='index' AND sql IS NOT NULL"));
+        Assert.Equal(commercial ? 22L : sessions ? 15L : identity ? 13L : 8L, Scalar("SELECT count(*) FROM sqlite_schema WHERE type='index' AND sql IS NOT NULL"));
         Assert.Equal(20L, Scalar("SELECT count(*) FROM sqlite_schema WHERE type='trigger'"));
         foreach (var definition in SchemaGuards.Statements())
         {

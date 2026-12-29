@@ -18,19 +18,21 @@ public sealed class BusinessSchedule
     public BusinessSchedule(IEnumerable<WeeklyDay> weeklyHours, string middayStarts,
         string afternoonStarts, IEnumerable<SpecialDay> specialDays)
     {
-        MiddayStarts = ParseTime(middayStarts);
-        AfternoonStarts = ParseTime(afternoonStarts);
-        if (MiddayStarts >= AfternoonStarts) throw new ArgumentException("Cortes desordenados.");
+        MiddayStarts = ParseTime(middayStarts, nameof(middayStarts));
+        AfternoonStarts = ParseTime(afternoonStarts, nameof(afternoonStarts));
+        if (MiddayStarts >= AfternoonStarts) throw new ArgumentException("Cortes desordenados.", nameof(afternoonStarts));
 
         WeeklyHours = Array.AsReadOnly(weeklyHours.ToArray());
         SpecialDays = Array.AsReadOnly(specialDays.ToArray());
         foreach (var day in WeeklyHours)
         {
+            var path = $"weeklyHours[{week.Count}]";
             if (!Enum.IsDefined(day.Weekday) || week.ContainsKey(day.Weekday))
-                throw new ArgumentException("Día semanal inválido o repetido.", nameof(weeklyHours));
+                throw new ArgumentException("Día semanal inválido o repetido.", path + ".weekday");
             week.Add(day.Weekday, day.Opens is null && day.Closes is null
                 ? new ServiceDay(false, null, null, null, null)
-                : OpenDay(false, ParseTime(day.Opens), ParseTime(day.Closes), MiddayStarts, AfternoonStarts));
+                : OpenDay(false, ParseTime(day.Opens, path + ".opens"), ParseTime(day.Closes, path + ".closes"),
+                    MiddayStarts, AfternoonStarts, path));
         }
         if (week.Count != 7) throw new ArgumentException("La semana debe incluir siete días.", nameof(weeklyHours));
 
@@ -56,10 +58,11 @@ public sealed class BusinessSchedule
                 if (!hasHours && usual.Opens is null)
                     throw new ArgumentException("Abrir un día cerrado requiere ambas horas.", path);
                 resolved = OpenDay(true,
-                    hasHours ? ParseTime(day.Opens) : usual.Opens!.Value,
-                    hasHours ? ParseTime(day.Closes) : usual.Closes!.Value,
-                    day.MiddayStarts is null ? MiddayStarts : ParseTime(day.MiddayStarts),
-                    day.AfternoonStarts is null ? AfternoonStarts : ParseTime(day.AfternoonStarts));
+                    hasHours ? ParseTime(day.Opens, path + ".opens") : usual.Opens!.Value,
+                    hasHours ? ParseTime(day.Closes, path + ".closes") : usual.Closes!.Value,
+                    day.MiddayStarts is null ? MiddayStarts : ParseTime(day.MiddayStarts, path + ".middayStarts"),
+                    day.AfternoonStarts is null ? AfternoonStarts : ParseTime(day.AfternoonStarts, path + ".afternoonStarts"),
+                    path);
             }
             exceptions.Add(date, resolved);
             index++;
@@ -77,9 +80,11 @@ public sealed class BusinessSchedule
             new(DayOfWeek.Saturday, "08:00", "20:00")
         ], "11:30", "15:00", exceptions ?? []);
 
-    public ServiceState Evaluate(TimeProvider clock)
+    public ServiceState Evaluate(TimeProvider clock) => Evaluate(clock.GetUtcNow());
+
+    public ServiceState Evaluate(DateTimeOffset instant)
     {
-        var local = TimeZoneInfo.ConvertTime(clock.GetUtcNow(), Bogota);
+        var local = TimeZoneInfo.ConvertTime(instant, Bogota);
         var date = DateOnly.FromDateTime(local.DateTime);
         var time = TimeOnly.FromDateTime(local.DateTime);
         var today = exceptions.GetValueOrDefault(date, week[date.DayOfWeek]);
@@ -88,14 +93,14 @@ public sealed class BusinessSchedule
     }
 
     private static ServiceDay OpenDay(bool special, TimeOnly start, TimeOnly end,
-        TimeOnly midday, TimeOnly afternoon)
+        TimeOnly midday, TimeOnly afternoon, string path)
     {
         if (start >= end || midday >= afternoon)
-            throw new ArgumentException("Apertura, cierre o cortes fuera de orden.");
+            throw new ArgumentException("Apertura, cierre o cortes fuera de orden.", path);
         return new ServiceDay(special, start, end, midday, afternoon);
     }
 
-    private static TimeOnly ParseTime(string? value) =>
+    private static TimeOnly ParseTime(string? value, string path) =>
         TimeOnly.TryParseExact(value, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var time)
-            ? time : throw new ArgumentException("Se requiere una hora válida HH:mm.");
+            ? time : throw new ArgumentException("Se requiere una hora válida HH:mm.", path);
 }

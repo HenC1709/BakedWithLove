@@ -33,24 +33,7 @@ public static class RevisionMapping
         foreach (var item in draft.Items)
         {
             var product = item.Product;
-            db.Add(new ProductEntryRow
-            {
-                RevisionId = draft.Id,
-                ProductId = product.ProductId,
-                Position = position++,
-                Visibility = item.Visibility,
-                InitialAvailability = item.InitialAvailability,
-                Name = product.Name,
-                Description = product.Description,
-                Category = product.Category,
-                PriceCop = product.PriceCop,
-                PhotoId = product.PhotoId,
-                Alt = product.Alt,
-                Ingredients = product.Ingredients,
-                Allergens = product.Allergens,
-                Vegetarian = product.Vegetarian,
-                Vegan = product.Vegan
-            });
+            db.Add(ToRow(draft.Id, item, position++));
             foreach (var slot in product.Slots)
                 db.Add(new ProductSlot(draft.Id, product.ProductId, slot));
         }
@@ -62,6 +45,25 @@ public static class RevisionMapping
             db.Add(day with { }).Property<Guid>("RevisionId").CurrentValue = draft.Id;
         return row;
     }
+
+    internal static ProductEntryRow ToRow(Guid revisionId, DraftItem item, int position) => new()
+    {
+        RevisionId = revisionId,
+        ProductId = item.Product.ProductId,
+        Position = position,
+        Visibility = item.Visibility,
+        InitialAvailability = item.InitialAvailability,
+        Name = item.Product.Name,
+        Description = item.Product.Description,
+        Category = item.Product.Category,
+        PriceCop = item.Product.PriceCop,
+        PhotoId = item.Product.PhotoId,
+        Alt = item.Product.Alt,
+        Ingredients = item.Product.Ingredients,
+        Allergens = item.Product.Allergens,
+        Vegetarian = item.Product.Vegetarian,
+        Vegan = item.Product.Vegan
+    };
 
     public static MenuDraft ReadDraft(this BakedWithLoveDbContext db, Guid id) =>
         ReadSnapshot(db, id, published: false);
@@ -85,20 +87,25 @@ public static class RevisionMapping
         foreach (var result in entries)
         {
             var e = result.Entry;
-            var product = new ProductEntry(e.ProductId, e.Name, e.Description, e.Category, e.PriceCop, slots[e.ProductId])
-            {
-                PhotoId = e.PhotoId,
-                Alt = e.Alt,
-                Ingredients = e.Ingredients,
-                Allergens = e.Allergens,
-                Vegetarian = e.Vegetarian,
-                Vegan = e.Vegan
-            };
-            var item = new DraftItem(product, e.Visibility, e.InitialAvailability);
+            var item = ToItem(e, slots[e.ProductId]);
             item.Validate(result.HasStock);
             items.Add(item);
         }
         return new MenuDraft(id, row.BaseRevisionId, row.RestoredFromId, row.DraftVersion, items);
+    }
+
+    internal static DraftItem ToItem(ProductEntryRow e, IEnumerable<TimeSlot> slots)
+    {
+        var product = new ProductEntry(e.ProductId, e.Name, e.Description, e.Category, e.PriceCop, slots)
+        {
+            PhotoId = e.PhotoId,
+            Alt = e.Alt,
+            Ingredients = e.Ingredients,
+            Allergens = e.Allergens,
+            Vegetarian = e.Vegetarian,
+            Vegan = e.Vegan
+        };
+        return new DraftItem(product, e.Visibility, e.InitialAvailability);
     }
 
     public static BusinessSchedule ReadSchedule(this BakedWithLoveDbContext db, Guid id)
@@ -108,8 +115,11 @@ public static class RevisionMapping
             .OrderBy(d => d.Weekday);
         var exceptions = db.Set<SpecialDay>().AsNoTracking().Where(d => EF.Property<Guid>(d, "RevisionId") == id)
             .OrderBy(d => d.LocalDate);
-        return new BusinessSchedule(week, FormatTime(row.MiddayStarts), FormatTime(row.AfternoonStarts), exceptions);
+        return ToSchedule(row, week, exceptions);
     }
+
+    internal static BusinessSchedule ToSchedule(Revision row, IEnumerable<WeeklyDay> week, IEnumerable<SpecialDay> exceptions) =>
+        new(week, FormatTime(row.MiddayStarts), FormatTime(row.AfternoonStarts), exceptions);
 
     private static string FormatTime(int minutes) =>
         TimeOnly.FromTimeSpan(TimeSpan.FromMinutes(minutes)).ToString("HH:mm", CultureInfo.InvariantCulture);

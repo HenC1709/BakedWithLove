@@ -109,7 +109,7 @@ public sealed partial class StorageReadinessTests
         Migrate(CatalogSchema.Identity);
         Assert.Equal(0, await cleanup.SweepAsync(Cutoff, default));
         using var db = Open();
-        Assert.Equal(CatalogSchema.Sessions, Assert.Single(db.Database.GetPendingMigrations()));
+        Assert.Equal(new[] { CatalogSchema.Sessions, CatalogSchema.Commercial }, db.Database.GetPendingMigrations());
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
             cleanup.SweepAsync(Cutoff, new CancellationToken(true)));
     }

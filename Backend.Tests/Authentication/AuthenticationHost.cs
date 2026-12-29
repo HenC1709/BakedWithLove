@@ -4,6 +4,10 @@ using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using BakedWithLove.Api.Data;
+using BakedWithLove.Api.Features.Catalog;
+using BakedWithLove.Api.Features.Operations;
+using BakedWithLove.Api.Features.Publishing;
+using BakedWithLove.Api.Tests.Catalog;
 using BakedWithLove.Api.Features.Authentication;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -66,7 +70,8 @@ public sealed partial class DataProtectionTests
 
     private async Task<WebApplication> StartAuthentication(X509Certificate2 certificate, bool initialize = true,
         Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor? interceptor = null,
-        string? trustedProxy = null, TimeProvider? windowClock = null)
+        string? trustedProxy = null, TimeProvider? windowClock = null, Action<WebApplication>? testRoutes = null,
+        Func<TimeProvider>? operationClock = null)
     {
         var storage = Storage();
         if (initialize)
@@ -90,6 +95,11 @@ public sealed partial class DataProtectionTests
                 options.AddInterceptors(interceptor);
         });
         builder.Services.AddEditorialIdentity();
+        builder.Services.AddSingleton(TimeProvider.System);
+        if (operationClock == null)
+            builder.Services.AddScoped<OperationJournal>();
+        else
+            builder.Services.AddScoped(sp => ActivatorUtilities.CreateInstance<OperationJournal>(sp, operationClock()));
         builder.Services.AddEditorialAuthentication(builder.Configuration);
         if (windowClock != null)
             builder.Services.AddSingleton(_ => new LoginWindows(windowClock));
@@ -98,7 +108,12 @@ public sealed partial class DataProtectionTests
         var app = builder.Build();
         app.UseEditorialAuthentication();
         app.MapHealthEndpoints();
+        app.MapPublicMenu();
         app.MapEditorialAuthentication();
+        app.MapDraftLifecycle();
+        app.MapOperationRecovery();
+        app.MapAvailability();
+        testRoutes?.Invoke(app);
         foreach (var permission in new[] { EditorialIdentity.Edit, EditorialIdentity.Publish, EditorialIdentity.Availability })
             app.MapGet("/api/admin/probe/" + permission, () => Results.NoContent()).RequireAuthorization(permission);
         if (initialize)
@@ -107,6 +122,27 @@ public sealed partial class DataProtectionTests
         await app.StartAsync();
         app.Services.GetRequiredService<KeyRingAvailability>().Refresh();
         return app;
+    }
+
+    [Fact]
+    public async Task PublicMenuIgnoresValidAdministrativeTicket()
+    {
+        using var certificate = LoopbackCertificate();
+        var observer = new MenuBarrier();
+        await using var app = await StartAuthentication(certificate, interceptor: observer);
+        await using var scope = app.Services.CreateAsyncScope();
+        await MenuData.Seed(scope.ServiceProvider.GetRequiredService<BakedWithLoveDbContext>());
+        var cookies = new CookieContainer();
+        using var client = HttpsClient(app, certificate, cookies);
+        using var login = await Submit(client, await RequestToken(client));
+        await CheckSession(login);
+        Assert.NotNull(cookies.GetCookies(client.BaseAddress!)[AuthCookie]);
+        observer.Queries.Clear();
+        using var response = await client.GetAsync("/api/menu");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.False(response.Headers.Contains("Set-Cookie"));
+        Assert.Contains(observer.Queries, sql => sql.Contains("SiteState"));
+        Assert.DoesNotContain(observer.Queries, sql => sql.Contains("AspNet") || sql.Contains("AdministrativeSessions"));
     }
 
     private static async Task SeedSyntheticIdentity(IServiceProvider services)

@@ -63,6 +63,6 @@ public sealed partial class IdentityMigrationTests
         Reject($"{insert}('{id}','test-2',1,3,NULL)", 1555);
         Run("DELETE FROM AspNetUsers WHERE Id='test-1'");
         Assert.Equal("test-2", Assert.Single(db.Set<AdministrativeSession>()).UserId);
-        Verify(true, sessions: true);
+        Verify(true, sessions: true, commercial: true);
     }
 }

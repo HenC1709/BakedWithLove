@@ -31,6 +31,8 @@ public sealed class MenuRevision
         return new MenuRevision(snapshot, snapshot.Items.ToList());
     }
 
+    internal static bool RetainsEntry(bool included, bool hasStock) => included || hasStock;
+
     public static (MenuRevision Revision, IReadOnlyList<Stock> NewStock) Prepare(
         MenuDraft draft, long reviewedVersion, Guid? currentRevisionId,
         IReadOnlyDictionary<Guid, Stock> stock)
@@ -45,14 +47,15 @@ public sealed class MenuRevision
             var id = entry.Product.ProductId;
             var included = entry.Visibility == Visibility.Included;
             if (included) entry.Product.ValidateForPublication();
-            if (stock.TryGetValue(id, out var existing))
+            var hasStock = stock.TryGetValue(id, out var existing);
+            if (!RetainsEntry(included, hasStock)) continue;
+            if (hasStock)
             {
-                if (existing.ProductId != id || entry.InitialAvailability.HasValue)
+                if (existing!.ProductId != id || entry.InitialAvailability.HasValue)
                     throw new InvalidOperationException("Disponibilidad incompatible con la revisión.");
             }
             else
             {
-                if (!included) continue;
                 var initial = entry.InitialAvailability ??
                     throw new InvalidOperationException("Falta disponibilidad para el producto.");
                 additions.Add(new Stock(id, initial));
