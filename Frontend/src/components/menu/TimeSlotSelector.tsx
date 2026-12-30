@@ -9,7 +9,7 @@ const labels = {
 const slots = [null, 'morning', 'midday', 'afternoon'] as const
 
 type SelectorProps = {
-  active: TimeSlot | null
+  active: TimeSlot | null | undefined
   selected: TimeSlot | null
   onSelect: (slot: TimeSlot | null) => void
   automatic: boolean
@@ -22,7 +22,7 @@ export function TimeSlotSelector({ active, selected, onSelect, automatic, onRese
     <>
       <div className="service">
         <p role="status">
-          {active
+          {active === undefined ? null : active
             ? <>Abierto · Servicio de <strong>{labels[active].toLowerCase()}</strong></>
             : 'Actualmente estamos cerrados. Puedes consultar nuestra carta y planificar tu próxima visita.'}
         </p>

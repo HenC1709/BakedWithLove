@@ -1,6 +1,7 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PublicMenu } from '../../src/models/public-menu'
-import { loadMenuAtChange, menuCard, menuGroups, readPublicMenu } from '../../src/services/public-menu'
+import { watchPublicMenu, type MenuState } from '../../src/services/menu-coordinator'
+import { menuCard, menuGroups, readPublicMenu } from '../../src/services/public-menu'
 
 const photoId = 'b7b66e94-29ef-4123-aacd-a2e8aaae78ea'
 const menu: PublicMenu = {
@@ -151,6 +152,10 @@ describe('Lectura de la carta pública', () => {
 })
 
 describe('Actualización por cambio de servicio', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.stubGlobal('document', Object.assign(new EventTarget(), { hidden: false }))
+  })
   afterEach(() => { vi.useRealTimers() })
 
   it.each([
@@ -159,53 +164,56 @@ describe('Actualización por cambio de servicio', () => {
     { asOf: '2026-12-15T16:29:55.1234566Z' },
     { asOf: '2026-12-15T16:30:00Z', revisionId: menu.products[0].id },
   ])('descarta una respuesta anterior o incompatible %#', async patch => {
-    vi.useFakeTimers()
-    const request = respond({ ...menu, ...patch })
-    const accept = vi.fn()
-    const stop = loadMenuAtChange(menu, accept)
+    const request = respond({ ...menu, ...patch }).mockResolvedValueOnce(Response.json(menu))
+    const accept = vi.fn<(state: MenuState) => void>()
+    const { stop } = watchPublicMenu(accept)
     await vi.advanceTimersByTimeAsync(5000)
-    expect(request).toHaveBeenCalledOnce()
-    expect(accept).not.toHaveBeenCalled()
+    expect(request).toHaveBeenCalledTimes(2)
+    expect(accept).toHaveBeenLastCalledWith(expect.objectContaining({
+      lastAccepted: menu, acceptedAt: 0, outcome: 'discarded',
+    }))
     stop()
   })
 
   it('admite una nueva publicación aunque el reloj retroceda', async () => {
-    vi.useFakeTimers()
     const next = { ...menu, sequence: 8, revisionId: menu.products[0].id, asOf: '2026-12-15T16:29:54Z' }
-    respond(next)
+    respond(next).mockResolvedValueOnce(Response.json(menu))
     const accept = vi.fn()
-    const stop = loadMenuAtChange(menu, accept)
+    const { stop } = watchPublicMenu(accept)
     await vi.advanceTimersByTimeAsync(5000)
-    expect(accept).toHaveBeenCalledWith(next)
+    expect(accept).toHaveBeenLastCalledWith(expect.objectContaining({ lastAccepted: next, outcome: 'accepted' }))
     stop()
   })
 
   it('al desmontar cancela el cambio pendiente sin lanzar otra consulta', async () => {
-    vi.useFakeTimers()
     const request = respond(menu)
-    const stop = loadMenuAtChange(menu, vi.fn())
+    const { stop } = watchPublicMenu(vi.fn())
+    await vi.advanceTimersByTimeAsync(0)
+    expect(vi.getTimerCount()).toBe(1)
+    request.mockClear()
     stop()
     await vi.advanceTimersByTimeAsync(60000)
     expect(request).not.toHaveBeenCalled()
   })
 
   it.each([true, false])('ignora éxito o fallo tardío tras desmontar, éxito %s', async success => {
-    vi.useFakeTimers()
     let resolve!: (value: Response) => void
     let reject!: (error: Error) => void
     const late = new Promise<Response>((ok, fail) => { resolve = ok; reject = fail })
     const request = respond({ ...menu, sequence: 8 }).mockReturnValueOnce(late)
     const accept = vi.fn()
-    const cancel = loadMenuAtChange(undefined, accept)
+    const { stop: cancel } = watchPublicMenu(accept)
+    await vi.advanceTimersByTimeAsync(0)
     cancel()
     expect(request.mock.calls[0][1]?.signal?.aborted).toBe(true)
-    const stop = loadMenuAtChange(undefined, accept)
+    const { stop } = watchPublicMenu(accept)
     await vi.advanceTimersByTimeAsync(0)
-    expect(accept).toHaveBeenCalledWith({ ...menu, sequence: 8 })
+    expect(accept).toHaveBeenLastCalledWith(expect.objectContaining({ lastAccepted: { ...menu, sequence: 8 } }))
+    accept.mockClear()
     if (success) resolve(Response.json(menu))
     else reject(new Error('Transporte interrumpido'))
     await vi.advanceTimersByTimeAsync(0)
-    expect(accept).toHaveBeenCalledOnce()
+    expect(accept).not.toHaveBeenCalled()
     stop()
   })
 })

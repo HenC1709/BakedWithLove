@@ -78,3 +78,49 @@ Se acreditó la integración efectiva de React y Vite por HTTP y HTTPS con Kestr
 **Observación para T02.** Coordinar la actualización periódica cada 60 segundos mientras la carta esté visible, el vencimiento de `nextChangeAt`, la recuperación de visibilidad y los reintentos. Evitar consultas superpuestas, conservar la selección manual y mantener la cancelación y el descarte de respuestas obsoletas según `sequence`, `revisionId` y `asOf`. T02 no iniciada.
 
 **Límites.** SEG-30 continúa abierto globalmente. Se mantiene el límite de precisión de `sequence` de T01-A. Tras un fallo o una respuesta descartada no se programa un reintento. Queda pendiente la gestión integral de errores. Las fotos reales siguen pendientes de S10. La prueba con Kestrel distingue foto ausente y derivado no disponible. La carga correcta de imágenes se comprobó con recursos de prueba. Sin nueva ejecución del backend completo, CI remota, dispositivos físicos ni validación de producción.
+
+## S9-T02-A · Coordinación de consultas y garantías temporales
+
+El Tech Lead aprobó la evaluación, la subdivisión T02-A/B y el cierre técnico local de S9-T02-A. Rama `feature/sprint-09-menu-integration`, HEAD inicial `77e7f38`. Base de 203/203 pruebas frontend (75 Vitest y 128 Playwright).
+
+### Decisiones ratificadas
+
+El Tech Lead ratificó D06–D10. Siguen vigentes D01 y D02. La API es la única fuente comercial y se consulta cada 60 segundos mientras el documento esté visible.
+
+- D06. Conservar en memoria la última carta aceptada ante fallos de actualización. La advertencia explícita corresponde a T02-B. Sin persistencia ni copia de contingencia de S11.
+- D07. Al cumplirse cinco minutos desde la aceptación, los datos dejan de ser aptos para presentación. Un intento, descarte, error o cancelación no renueva ese plazo.
+- D08. Sin confirmación posterior válida, al vencer nextChangeAt se desconoce el estado del servicio. Solo una lectura vigente puede indicar cierre.
+- D09. Reintento manual inmediato y sondeo periódico. Sin reintentos automáticos adicionales. El botón queda para T02-B.
+- D10. A los 15 segundos, invalidar y abortar la lectura completa, incluido el consumo del cuerpo y la validación. El agotamiento del plazo es recuperable.
+
+### Coordinación e integración mínima
+
+[watchPublicMenu](../Frontend/src/services/menu-coordinator.ts) concentra una petición vigente, un temporizador y una suscripción por montaje. La primera lectura visible se difiere a una microtarea para que la limpieza de StrictMode pueda invalidarla. Se usa performance.now() para las duraciones.
+
+Cada inicio de lectura fija el siguiente sondeo a 60 segundos de ese inicio. Carga, cambio de servicio, regreso a visible y reintento satisfacen también el sondeo si coinciden. Los motivos que llegan durante una lectura se absorben sin acumular trabajo. El único temporizador atiende el primer vencimiento entre sondeo, servicio, vigencia comercial y tiempo máximo. Al finalizar se vuelve a calcular el próximo evento, incluso tras fallo o descarte. No se reproducen intervalos perdidos.
+
+Se suma al inicio de la consulta la diferencia entre nextChangeAt y asOf, descontando de forma conservadora la duración de la lectura. Una referencia ya vencida deja el servicio sin confirmar y se consume una vez. La antigüedad comercial parte de la aceptación, independientemente de la franja. El temporizador puede marcar ambos vencimientos con una petición todavía pendiente. Se conserva la [comparación de T01](../Frontend/src/services/public-menu.ts) de sequence, revisionId y asOf hasta siete decimales. Se mantiene la limitación de precisión de sequence.
+
+Al ocultar, se desprograma el temporizador y se invalida la petición antes de abortarla. Al volver, se vuelven a evaluar los dos plazos y se inicia una sola consulta. Al desmontar se retira también la suscripción. Los motivos de aborto hidden y unmounted no generan fallo comercial. Solo timeout clasifica el aborto como fallo recuperable. Se comprueba de nuevo el plazo al resolver la lectura, aunque el temporizador aún no haya podido ejecutarse. La identidad de la petición impide aceptar continuaciones invalidadas aunque el transporte ignore la cancelación.
+
+[MenuSection](../Frontend/src/components/menu/MenuSection.tsx) mantiene la elección manual fuera del ciclo de lecturas. Una generación local invalida las esperas de fuentes sustituidas o posteriores al desmontaje. La integración retira los datos vencidos y conserva el filtro. [TimeSlotSelector](../Frontend/src/components/menu/TimeSlotSelector.tsx) omite la afirmación de servicio si es desconocido. No infiere el horario. Se conservan los estados de carga, vacío y fallo de T01.
+
+**Frontera para T02-B.** MenuState distingue lastAccepted, acceptedAt (instante monotónico), usable, serviceKnown, pending y outcome (aceptación, descarte, fallo HTTP, transporte, JSON/contrato inválido o tiempo agotado). El coordinador expone retry y stop. Quedan pendientes la advertencia al conservar datos tras un error, el control de reintento y la presentación definitiva de actualización, antigüedad y servicio desconocido.
+
+### Evidencia local
+
+| Prueba | Garantía acreditada |
+|---|---|
+| [Vitest de T01 adaptado](../Frontend/tests/unit/public-menu.test.ts) | Misma frontera HTTP y orden. Se sustituyó la llamada al temporizador anterior por el ciclo real de aceptación, descarte y desmontaje. Se comprueba que una respuesta tardía no emite estado. |
+| [Vitest del coordinador](../Frontend/tests/unit/menu-coordinator.test.ts) | Reloj simulado y promesas controladas. Coincidencia de plazos, reintentos, ocultación inicial y en curso, regreso, limpieza, aceptación a 14 999 ms, timeout a 15 000 ms, cuerpo tardío, fallos persistentes y recuperación. A los 300 000 ms de la aceptación caducan datos pese a fallos, descartes y lectura pendiente. El servicio vence también de forma independiente. |
+| [Playwright](../Frontend/tests/menu-coordinator.spec.ts) | Vite de desarrollo con StrictMode, visibilidad simulada y 503. Una lectura inicial, conservación temporal, caducidad al volver y recuperación del filtro manual. En la compilación, cambio de precio al minuto sin perder foco, detalle abierto ni posición. Cuatro anchos. |
+| Integración local | Chromium a 390 y 1440 px, React y Vite por HTTP 5173 a 5080 y HTTPS 5443 a 5444. [Kestrel de pruebas](../Backend.Tests/Catalog/PublicMenuHost.cs), SQLite físico temporal y datos sintéticos. Sin interceptar respuestas. En cada recorrido se observaron cuatro GET de React (inicio, cambio anunciado, minuto y regreso) y ninguno durante 61 segundos simulados de ocultación. El reloj fijo del servidor repitió la instantánea sin renovar el servicio. Se conservaron selección, fichas y precios. Chromium rechazó el certificado desconocido y la prueba HTTPS autorizó solo la clave efímera para ese proceso. |
+| Regresión | **221/221 frontend** (85 Vitest y 136 Playwright Chromium), 18 más que T01. ESLint, tsc --noEmit, Vite y git diff --check correctos. Aparte, 24/24 mediciones adicionales de carta y galería a 320, 390, 768 y 1440 px, con CLS máximo de 0,0227 redondeado frente al límite 0,1. |
+
+**Archivos afectados.** Bajo Frontend, se añadieron src/services/menu-coordinator.ts, tests/unit/menu-coordinator.test.ts y tests/menu-coordinator.spec.ts. Se modificaron src/services/public-menu.ts, src/components/menu/MenuSection.tsx, src/components/menu/TimeSlotSelector.tsx y tests/unit/public-menu.test.ts. El único cambio documental corresponde a docs/SPRINT-09.md.
+
+**Cierre técnico local aprobado.** La suite acumulada suma **1.008 pruebas** entre las 221 ejecutadas en el frontend y las 787 xUnit heredadas de S8. No se realizó una nueva ejecución integral de la suite ni se repitió la regresión para este cierre documental. T02-B queda pendiente de autorización.
+
+**Limitación aceptada.** La cancelación lógica del cliente impide aplicar resultados invalidados, pero no garantiza que el servidor interrumpa el procesamiento de una petición ya recibida.
+
+**Pendientes.** Al bloquearse el hilo o suspenderse la pestaña, la reevaluación se produce cuando el navegador vuelve a ejecutar el código. No se ensayó suspensión física, CI remota, Linux, dispositivos reales ni producción. SEG-30 continúa abierto globalmente. Se conservan los demás límites de T01 y S8.
