@@ -9,6 +9,10 @@ Rama `feature/sprint-09-menu-integration`. Inicio en `3fda736` tras integrar el 
 - D03. T04 guardará las fichas secuencialmente, identificará los resultados parciales y conservará los cambios pendientes.
 - D04. T03 definirá la entrada administrativa diferenciada de la navegación pública.
 - D05. Se conservará la identidad visual aprobada en S6. El editor administrativo tendrá una evaluación específica antes de construirlo.
+- D11. La entrada privada será `/admin`, separada de la navegación pública. Su integración corresponde a T03-B.
+- D12. Cuando no pueda comprobarse la sesión, ocultar el contenido privado y ofrecer una comprobación explícita.
+- D13. Si el cierre es incierto, mantener el bloqueo hasta consultar la sesión. Si sigue vigente, conservar la intención de cierre y permitir únicamente otro cierre explícito, sin volver a abrir el panel.
+- D14. Comprobar la sesión al entrar, al recuperar visibilidad y al restaurar la página desde el historial. Sin sondeo periódico ni sincronización entre pestañas.
 
 ## S9-T01-A · Tipado, lectura y adaptación
 
@@ -160,3 +164,41 @@ Las fichas conservan la identidad por producto. Si cambia de categoría, se recu
 Ocho rutas de T02-B. Se modificaron `Frontend/src/components/menu/MenuSection.tsx`, `Frontend/src/components/menu/MenuGroups.tsx`, `Frontend/src/components/menu/ProductCard.tsx`, `Frontend/src/components/menu/TimeSlotSelector.tsx`, `Frontend/src/styles/menu.css`, `Frontend/tests/menu-coordinator.spec.ts` y `docs/SPRINT-09.md`. Se añadió [Frontend/tests/menu-recovery.spec.ts](../Frontend/tests/menu-recovery.spec.ts).
 
 SEG-30 permanece abierto globalmente. Se conservan los límites de precisión de `sequence`, cancelación del lado cliente, suspensión del navegador y demás pendientes de S8 y T01. Las fotos reales corresponden a S10. Sin pruebas con lector de pantalla, dispositivos físicos, Linux, CI remota ni producción. Se preservaron `dev.ps1` y el stash `78ceefb`. T03 no iniciada.
+
+## S9-T03-A · Contratos privados y coordinación de sesión
+
+**S9-T03-A aprobada técnicamente en local.** El Tech Lead ratificó D11–D14 y aprobó la división T03-A/B. Rama `feature/sprint-09-menu-integration`, HEAD inicial `078b26e`. T01 y T02 cerradas. Base de 241 pruebas frontend más 787 xUnit heredadas. Se preservaron el cambio previo en `dev.ps1` y el stash `78ceefb`.
+
+### Transporte y coordinación
+
+[auth-http.ts](../Frontend/src/services/auth-http.ts) implementa los cuatro contratos de [autenticación](API-CONTRACTS.md#L75) y valida en tiempo de ejecución los [DTO](API-DTO.md#L48), el estado HTTP, el tipo de contenido y los errores. Exige HTTPS y solicitudes del mismo origen. Usa las cookies del navegador, desactiva la caché y rechaza redirecciones. Solo el POST de login envía usuario y contraseña. El cliente no lee las cookies HttpOnly.
+
+[admin-session.ts](../Frontend/src/services/admin-session.ts) centraliza la sesión en una instancia por documento, sin renovación automática de la sesión, sondeos periódicos ni almacenamiento persistente. T03-B dispone de `subscribe`, `snapshot`, `check`, `suspend`, `login`, `logout` y `retryAfter`. La última desuscripción suspende e invalida las continuaciones. La raíz deberá comprobar al entrar y volver, y suspender al ocultarse o salir. No se conectaron eventos ni componentes.
+
+Solo `canPresent` sobre el estado autenticado habilita contenido privado. Es el único estado que expone identidad y permisos. `can` representa por separado `edit`, `publish` y `availability`. Restaurar exige edición y publicación. El servidor conserva la autorización y el vencimiento absoluto. El DTO no informa cuándo expira la sesión.
+
+| Situación | Resultado para la futura vista |
+|---|---|
+| Entrada, suspensión o comprobación | Sin capacidades visibles. Las comprobaciones coincidentes comparten trabajo. Un 200 válido de sesión habilita la identidad salvo intención de cierre. |
+| Login | Se excluyen acciones incompatibles. Un 401 del POST comunica rechazo genérico. Un 401 de sesión indica ausencia o pérdida si antes había una identidad comprobada. |
+| Solicitud y límites | Se distinguen `invalid_request` e `invalid_csrf`. Ante 429 de login se respeta el plazo válido de Retry-After incluso si el cuerpo es ilegible. No se programa otro intento. |
+| Incertidumbre | 403 conserva el motivo de permiso insuficiente. [503](SPRINT-08.md#L827), transporte y respuesta inválida bloquean la presentación sin asumir anonimato ni cerrar sesión. La acción explícita `check()` consulta GET /api/auth/session antes de admitir otra transición. |
+| Cierre | Se ocultan capacidades desde el inicio. Solo 204 confirma el POST, incluso si falla la renovación posterior del token. Tras cierre incierto, un 401 acredita ausencia, un 200 habilita solo reintentar el cierre y un fallo mantiene el bloqueo. |
+
+El token antiforgery se obtiene en memoria antes de escribir y se envía en una única cabecera `X-CSRF-TOKEN`. Se renueva tras login o cierre confirmado. Una comprobación o suspensión descarta el token anterior. Ante CSRF inválido en login se solicita otro token. En cierre se reconcilia primero y se obtiene otro token antes del nuevo intento explícito. Ningún POST se repite automáticamente.
+
+El coordinador excluye escrituras incompatibles, cancela lecturas e invalida resultados de generaciones anteriores. Espera la finalización local de una escritura en curso antes de consultar de nuevo, incluso tras desmontar la vista. La intención de cierre y el plazo de espera solo se mantienen en el documento actual.
+
+**Limitación aceptada.** Tras perder una respuesta, la reconciliación comprueba la sesión en ese instante. No permite descartar por completo que el servidor procese la solicitud más tarde.
+
+### Evidencia local e inventario
+
+- [auth-http.test.ts](../Frontend/tests/unit/auth-http.test.ts) cubre transporte, rutas, datos enviados, respuestas inválidas y errores contractuales.
+- [admin-session.test.ts](../Frontend/tests/unit/admin-session.test.ts) cubre combinaciones de permisos, identidad, recuperación, cuotas, tokens tardíos, exclusión de POST, suspensión, desuscripción y reconciliación.
+- **Garantías administrativas acreditadas por simulación.** Vitest utilizó datos sintéticos, transporte simulado, promesas controladas y relojes deterministas. Se comprobó D13 al reconciliar un cierre incierto con una sesión vigente. Se conservó la intención de cierre y solo se habilitó un nuevo intento explícito, sin restaurar automáticamente el acceso privado.
+- **261/261 frontend** con 105 Vitest y 156 Playwright Chromium. Se añadieron 20 pruebas Vitest respecto al cierre de T02. El incremento desde el inicio del Sprint 9 es de 100 pruebas. La regresión existente incluye carta pública y documentos legales. ESLint, TypeScript sin emisión, Vite y `git diff --check` satisfactorios. Las 787 xUnit heredadas de S8 elevan el total acumulado a 1.048 sin nueva ejecución integral. No se repitió la regresión para este cierre documental.
+- Cuatro archivos nuevos enlazados arriba y un único archivo modificado, `docs/SPRINT-09.md`. Sin cambios en la aplicación pública, backend, proxy, contratos ni dependencias.
+
+**Pendiente para T03-B.** Quedan por acreditar el procesamiento efectivo de `Set-Cookie`, la navegación directa y recarga de `/admin`, la integración de visibilidad e historial, StrictMode integrado y la comunicación HTTPS efectiva entre el navegador, Vite y Kestrel con SQLite físico temporal. La consolidación integral de T03 corresponde a T03-B, aún sin iniciar.
+
+No se acreditan detección inmediata de revocaciones, otras pestañas, dispositivos físicos, CI remota ni producción. El [inventario de privacidad](API-CONTRACTS.md#L79) deberá actualizarse antes de activar el editor. SEG-30 sigue abierto globalmente.
