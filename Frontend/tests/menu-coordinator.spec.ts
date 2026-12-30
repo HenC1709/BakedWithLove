@@ -29,7 +29,8 @@ test('StrictMode mantiene una consulta, vence el servicio y recupera la selecci√
   const failed = page.waitForResponse(response => response.url().endsWith('/api/menu') && response.status() === 503)
   await page.clock.fastForward(5000)
   await failed
-  await expect(menu.getByRole('status')).toBeEmpty()
+  await expect(menu.getByRole('status')).toHaveText('No podemos confirmar si estamos abiertos.')
+  await expect(menu.getByRole('alert')).toContainText('Los precios y la disponibilidad')
   await expect(afternoon).toBeChecked()
   await expect(menu.locator('article')).toHaveCount(13)
   await visibility(true)
@@ -39,11 +40,14 @@ test('StrictMode mantiene una consulta, vence el servicio y recupera la selecci√
     await visibility(false)
     await visibility(false)
     await expect(menu.locator('article')).toHaveCount(0)
+    await expect(menu.getByRole('alert')).toContainText('La carta ya no est√° actualizada')
+    await expect(menu.getByRole('button', { name: 'Consultando‚Ä¶' })).toBeDisabled()
     await expect.poll(() => reads).toBe(3)
   } finally {
     release()
   }
   await expect(menu.getByRole('status')).toContainText('Servicio de mediod√≠a')
+  await expect(menu.getByRole('alert')).toHaveCount(0)
   await expect(afternoon).toBeChecked()
   await expect(menu.locator('article')).toHaveCount(13)
   expect(reads).toBe(3)

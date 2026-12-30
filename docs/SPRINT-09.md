@@ -119,8 +119,44 @@ Al ocultar, se desprograma el temporizador y se invalida la petición antes de a
 
 **Archivos afectados.** Bajo Frontend, se añadieron src/services/menu-coordinator.ts, tests/unit/menu-coordinator.test.ts y tests/menu-coordinator.spec.ts. Se modificaron src/services/public-menu.ts, src/components/menu/MenuSection.tsx, src/components/menu/TimeSlotSelector.tsx y tests/unit/public-menu.test.ts. El único cambio documental corresponde a docs/SPRINT-09.md.
 
-**Cierre técnico local aprobado.** La suite acumulada suma **1.008 pruebas** entre las 221 ejecutadas en el frontend y las 787 xUnit heredadas de S8. No se realizó una nueva ejecución integral de la suite ni se repitió la regresión para este cierre documental. T02-B queda pendiente de autorización.
+**Cierre técnico local aprobado.** Al cierre de T02-A, la suite acumulada sumaba **1.008 pruebas** entre las 221 ejecutadas en el frontend y las 787 xUnit heredadas de S8. No se realizó una nueva ejecución integral de la suite ni se repitió la regresión para ese cierre documental.
 
 **Limitación aceptada.** La cancelación lógica del cliente impide aplicar resultados invalidados, pero no garantiza que el servidor interrumpa el procesamiento de una petición ya recibida.
 
 **Pendientes.** Al bloquearse el hilo o suspenderse la pestaña, la reevaluación se produce cuando el navegador vuelve a ejecutar el código. No se ensayó suspensión física, CI remota, Linux, dispositivos reales ni producción. SEG-30 continúa abierto globalmente. Se conservan los demás límites de T01 y S8.
+
+## S9-T02-B · Presentación, recuperación y consolidación de T02
+
+**El Tech Lead aprobó técnicamente T02-A y T02-B. S9-T02 queda cerrada integralmente en local.**
+
+Base de T02-B verificada en `feature/sprint-09-menu-integration`, HEAD `9332bf6`, con T01 y T02-A aprobadas y 221/221 pruebas frontend. El único cambio local previo era `dev.ps1`.
+
+### Correspondencia entre coordinación y presentación
+
+Se acreditó el cumplimiento de D06–D10 y se mantuvieron D01 y D02. El [coordinador de T02-A](../Frontend/src/services/menu-coordinator.ts) se conservó sin cambios. Solo él consulta `GET /api/menu`, controla los plazos y acepta o descarta respuestas. React presenta los estados que recibe y distingue entre servicio abierto, cerrado y desconocido.
+
+| Estado recibido | Presentación y acción |
+|---|---|
+| Sin lectura aceptada | Carga con estado accesible. Ante fallo, mensaje sin detalles internos y botón Reintentar. Solo una carta aceptada puede indicar carta o franja vacía. |
+| `usable` y lectura pendiente | Se mantienen las fichas y se marca la región de resultados con `aria-busy`. El sondeo ordinario transcurre sin anuncios repetidos. |
+| `usable` tras fallo o descarte | Se conserva en memoria la última carta con alerta sobre precios y disponibilidad. Por precaución también se advierte ante el primer descarte. Solo una aceptación retira el aviso. |
+| Servicio sin confirmar | Si vence `nextChangeAt`, se comunica que se desconoce si está abierto. Se puede filtrar la carta todavía válida. El cierre requiere confirmación del servidor. |
+| `lastAccepted` sin `usable` | A los cinco minutos se retiran fichas, filtros y servicio, incluso con consulta en curso. Aparece el aviso de caducidad. La próxima aceptación recupera la selección manual o el seguimiento automático. |
+
+Reintentar invoca `retry` de inmediato. Durante la lectura, el botón conserva el foco, muestra «Consultando…» y bloquea activaciones con `aria-disabled` y una guarda del evento. Continúan el sondeo a 60 segundos desde cada inicio visible, la consulta al volver y el límite de 15 segundos. Ocultar o desmontar cancela sin generar un fallo. Un timeout habilita la recuperación. No se añadieron temporizadores, reintentos automáticos ni almacenamiento.
+
+Las fichas conservan la identidad por producto. Si cambia de categoría, se recuperan detalle y foco por identificador. Si desaparece el elemento enfocado, se lleva el foco al reintento disponible o a la franja seleccionada. Se respeta el foco fuera de la carta.
+
+### Validación local
+
+- **Regresión final de 241/241** con 85 Vitest y 156 Playwright Chromium. Son 20 pruebas más que al cierre de T02-A, 38 más que al inicio de T02 y 80 más que al inicio del Sprint 9. ESLint, TypeScript sin emisión, compilación Vite y `git diff --check` correctos. Las 787 xUnit de S8 son evidencia heredada. Las 1.028 pruebas acumuladas no se ejecutaron juntas. La regresión no se repitió para el cierre documental.
+- **Escenarios controlados.** Se reutilizaron las pruebas de coordinación, carga, vacío y franjas. Se adaptó el recorrido StrictMode de visibilidad, 503 y vencimientos. Cinco recorridos nuevos en cuatro anchos suman 20 pruebas. Cubren fallo inicial, teclado, activaciones consecutivas, timeout y recarga sin contingencia, descarte y cierre con igual secuencia, caducidad a 300 000 ms con lectura pendiente, recuperación periódica sin interacción y traslado o retirada de una ficha enfocada. Se usaron rutas simuladas y reloj de Playwright.
+- **Estabilidad.** En la primera regresión pasaron 154/156. Al caducar, la galería entraba en pantalla y el aviso cambiaba de posición. El CLS llegó a 0,1476 a 768 px y 0,1635 a 1440 px. Se amplió en 2 rem el espacio reservado sin selector. Se mantuvo el límite de 0,1. Máximo final de 0,0715 redondeado. Otras 48/48 mediciones satisfactorias cubrieron carga de carta y galería, advertencia y ciclo de caducidad y recuperación a 320, 390, 768 y 1440 px.
+- **Revisión visual y Anti-Slop durante la implementación.** Capturas de teléfono y escritorio en Chromium. Mensajes breves en español, sin diagnósticos internos (R-02, R-15, R-16, R-36, R-38). Colores de S6, contraste del botón superior a 5:1 y altura mínima de 46 px (R-03, R-25, R-37, R-39). Se comprobaron teclado, foco, avisos, vacíos y recuperación (R-26, R-27, R-35). Revisión limitada a la carta.
+- **Integración efectiva.** React y Vite con [Kestrel de pruebas](../Backend.Tests/Catalog/PublicMenuHost.cs) y SQLite físico temporal, sin interceptar las respuestas. HTTP de 5173 a 5080 y HTTPS de 5443 a 5444, a 390 y 1440 px. Chromium rechazó inicialmente el certificado desconocido. La prueba autorizó su clave efímera solo para el proceso. Con datos sintéticos se contrastaron categorías, fichas, precios y disponibilidad con la API. Al vencer el servicio, la instantánea repetida dejó el aviso y el servicio desconocido. Al adelantar cinco segundos el reloj de pruebas del servidor, el reintento confirmó mediodía con `sequence` 7 sin cambiar los productos. Se retiró el aviso y se conservaron la elección manual y el foco.
+
+### Inventario y límites
+
+Ocho rutas de T02-B. Se modificaron `Frontend/src/components/menu/MenuSection.tsx`, `Frontend/src/components/menu/MenuGroups.tsx`, `Frontend/src/components/menu/ProductCard.tsx`, `Frontend/src/components/menu/TimeSlotSelector.tsx`, `Frontend/src/styles/menu.css`, `Frontend/tests/menu-coordinator.spec.ts` y `docs/SPRINT-09.md`. Se añadió [Frontend/tests/menu-recovery.spec.ts](../Frontend/tests/menu-recovery.spec.ts).
+
+SEG-30 permanece abierto globalmente. Se conservan los límites de precisión de `sequence`, cancelación del lado cliente, suspensión del navegador y demás pendientes de S8 y T01. Las fotos reales corresponden a S10. Sin pruebas con lector de pantalla, dispositivos físicos, Linux, CI remota ni producción. Se preservaron `dev.ps1` y el stash `78ceefb`. T03 no iniciada.

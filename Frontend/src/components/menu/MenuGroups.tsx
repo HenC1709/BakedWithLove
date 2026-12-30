@@ -10,7 +10,7 @@ export function MenuGroups({ menu, slot }: { menu: PublicMenu; slot: TimeSlot | 
   if (!groups.length) return <p role="status">Aún no hay productos en esta franja. Consulta Toda la carta.</p>
 
   return (
-    <div className="menu-groups" key={slot ?? 'all'}>
+    <div className="menu-groups">
       {groups.map(({ id, name, products }) => (
         <section key={id} className="menu-group" aria-labelledby={id}>
           <header>

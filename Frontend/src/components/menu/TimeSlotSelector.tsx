@@ -22,7 +22,7 @@ export function TimeSlotSelector({ active, selected, onSelect, automatic, onRese
     <>
       <div className="service">
         <p role="status">
-          {active === undefined ? null : active
+          {active === undefined ? 'No podemos confirmar si estamos abiertos.' : active
             ? <>Abierto · Servicio de <strong>{labels[active].toLowerCase()}</strong></>
             : 'Actualmente estamos cerrados. Puedes consultar nuestra carta y planificar tu próxima visita.'}
         </p>

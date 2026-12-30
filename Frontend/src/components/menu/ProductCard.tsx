@@ -24,7 +24,7 @@ export function ProductCard({ product }: { product: MenuProduct }) {
         </strong>
       </div>
       <p>{description}</p>
-      <details>
+      <details id={`product-details-${product.id}`}>
         <summary>Información del producto</summary>
         <p>Franjas · {product.slots.map(slot => service[slot]).join(' · ')}</p>
         {product.allergens && <p><strong>Alérgenos</strong> · {product.allergens}</p>}
