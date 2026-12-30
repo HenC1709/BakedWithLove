@@ -24,8 +24,12 @@ export default defineConfig(({ mode }) => {
         '/api': tls ? {
           target: 'https://127.0.0.1:5444',
           secure: true,
-          bypass: request => /^\/api\/(health|auth\/(antiforgery|login|session|logout))\/?(\?|$)/.test(request.url ?? '')
-            ? undefined : false,
+          bypass: request => {
+            const url = request.url ?? ''
+            if (request.method === 'GET' && /^\/api\/menu\/?(\?|$)/.test(url)) return
+            return /^\/api\/(health|auth\/(antiforgery|login|session|logout))\/?(\?|$)/.test(url)
+              ? undefined : false
+          },
         } : 'http://127.0.0.1:5080',
       },
     },
