@@ -199,6 +199,116 @@ El coordinador excluye escrituras incompatibles, cancela lecturas e invalida res
 - **261/261 frontend** con 105 Vitest y 156 Playwright Chromium. Se añadieron 20 pruebas Vitest respecto al cierre de T02. El incremento desde el inicio del Sprint 9 es de 100 pruebas. La regresión existente incluye carta pública y documentos legales. ESLint, TypeScript sin emisión, Vite y `git diff --check` satisfactorios. Las 787 xUnit heredadas de S8 elevan el total acumulado a 1.048 sin nueva ejecución integral. No se repitió la regresión para este cierre documental.
 - Cuatro archivos nuevos enlazados arriba y un único archivo modificado, `docs/SPRINT-09.md`. Sin cambios en la aplicación pública, backend, proxy, contratos ni dependencias.
 
-**Pendiente para T03-B.** Quedan por acreditar el procesamiento efectivo de `Set-Cookie`, la navegación directa y recarga de `/admin`, la integración de visibilidad e historial, StrictMode integrado y la comunicación HTTPS efectiva entre el navegador, Vite y Kestrel con SQLite físico temporal. La consolidación integral de T03 corresponde a T03-B, aún sin iniciar.
+**Al cierre de T03-A** se reservaron para T03-B el procesamiento de `Set-Cookie`, la navegación, el ciclo de vida en React y la integración HTTPS efectiva.
 
 No se acreditan detección inmediata de revocaciones, otras pestañas, dispositivos físicos, CI remota ni producción. El [inventario de privacidad](API-CONTRACTS.md#L79) deberá actualizarse antes de activar el editor. SEG-30 sigue abierto globalmente.
+
+## S9-T03-B · Entrada administrativa y consolidación de T03
+
+**El Tech Lead aprobó técnicamente S9-T03-A y S9-T03-B. S9-T03 queda cerrada integralmente en local.**
+
+Base en `feature/sprint-09-menu-integration`. HEAD `25587f5` coincidió con la rama remota consultada mediante `ls-remote`. T01 y T02 cerradas, T03-A aprobada. Base de 261 pruebas frontend y 787 xUnit heredadas.
+
+### Cumplimiento de D11–D14
+
+- **D11.** [main.tsx](../Frontend/src/main.tsx) resuelve la ruta exacta `/admin` antes de los documentos legales. Mantiene StrictMode y la navegación pública sin enlaces al panel. HTTP muestra el requisito de HTTPS sin formulario ni llamadas privadas. La autorización corresponde al servidor.
+- **D12.** [AdminPage](../Frontend/src/components/admin/AdminPage.tsx) consume el coordinador de T03-A con `useSyncExternalStore`. Solo `canPresent` permite mostrar la identidad comprobada y sus permisos. `can` evalúa `edit`, `publish` y `availability` por separado. Restaurar una revisión histórica exige conjuntamente `edit` y `publish`. La vista informa de las capacidades concedidas sin ofrecer operaciones comerciales. Al comprobar, perder o cerrar la sesión y ante incertidumbre, React retira el contenido privado del DOM. Si hay incertidumbre, ofrece «Comprobar sesión». El 503 no inicia un cierre.
+- **D13.** El 204 confirma el cierre. Si se pierde la respuesta, la comprobación con 401 presenta el formulario sin atribuir éxito al POST. Con 200 se conserva la intención de cierre y solo se permite otro intento explícito, sin restaurar automáticamente el panel. Con 503 se mantiene el bloqueo. No se repiten escrituras automáticamente.
+- **D14.** Se comprueba al montar y volver a visible. Al ocultar o abandonar el documento se suspende el coordinador y se fuerza la actualización del DOM antes de congelarlo. Al restaurar desde caché, `pageshow` comprueba si aún falta reanudar. La limpieza elimina los escuchadores y la suscripción. Sin sondeos periódicos ni sincronización entre pestañas.
+- [LoginForm](../Frontend/src/components/admin/LoginForm.tsx) usa campos nativos con autocompletado y borra la contraseña al enviar. El botón refleja el envío y la espera de `Retry-After`. El temporizador solo vuelve a habilitar el botón. Se distingue el rechazo genérico de la solicitud inválida, el fallo de antiforgery y la pérdida de sesión. El foco pasa al usuario, al título de la sesión o a la acción de recuperación según el resultado.
+
+### Evidencia real de integración local
+
+Prueba adicional fuera de la suite con React, Vite en desarrollo (HTTPS 5443), Kestrel (HTTPS 5444), [host de autenticación de S7](../Backend.Tests/Authentication/AuthenticationHost.cs) y SQLite físico temporal. Se usó un programa auxiliar temporal, sin modificar el proxy ni el backend. Usuarios sintéticos y dos contextos de navegador aislados a 390 y 1440 px. Sin interceptar las respuestas. El navegador de control rechazó el certificado desconocido. Solo el proceso de prueba autorizó la clave efímera y Node recibió el certificado temporal. Sin cambios en la confianza del sistema.
+
+| Recorrido | Resultado observado |
+|---|---|
+| Entrada y StrictMode | La primera prueba detectó dos consultas iniciales en un montaje. Se trasladó el inicio al efecto posterior a la suscripción, sin modificar el coordinador aprobado en T03-A. En las repeticiones hubo una consulta por entrada en ambos anchos. Se comprobó la recarga sin sesión y con sesión, rechazo genérico y acceso válido. |
+| Cookies y antiforgery | Las cuatro rutas respondieron con `no-store`. El navegador procesó dos cabeceras `Set-Cookie` en el inicio de sesión y otras dos al cerrar. Las cookies `__Host-BWL.Auth` y `__Host-BWL.Antiforgery` eran de sesión, HttpOnly, Secure, SameSite Strict, ruta raíz y host local. JavaScript no veía cookies. Al comprobar la sesión, `localStorage` y `sessionStorage` estaban vacíos. Se comprobó la obtención del token antiforgery, su envío mediante `X-CSRF-TOKEN` y su renovación tras cada cambio de identidad. Tras cerrar y renovar el token solo quedó la cookie antiforgery. |
+| Revocación individual y concurrencia | Tras el 204, la recarga devolvió 401 y el segundo contexto conservó acceso. Una consulta de solo lectura a SQLite confirmó una sesión revocada y una activa. En otra sesión se invocó el cierre programáticamente sobre el coordinador durante una comprobación en el navegador. Se observó comprobación, cierre y anonimato sin reaparición del panel. |
+| Expiración absoluta, permisos y desactivación | Se adelantó nueve horas el reloj de tickets de prueba. La recarga devolvió 401. Tras ingresar de nuevo y conceder publicación mediante el servicio de seguridad, la sesión anterior recibió 401. El nuevo acceso mostró edición, publicación y restauración. Desactivar la cuenta antes de regresar por historial produjo 401 y retiró el acceso. |
+| Historial y visibilidad | Chromium sin caché de navegación recargó al volver. Chrome con caché habilitada registró `pagehide`, ocultación, regreso visible y `pageshow` con `persisted=true`. La lista de permisos ya estaba ausente al ocultarse y al restaurar. El regreso con sesión vigente produjo una sola consulta. Se repitió la restauración con la cuenta desactivada. Cambiar de pestaña en modo sin interfaz no produjo ocultación por sí solo. |
+
+### Pruebas controladas y regresión
+
+[admin.spec.ts](../Frontend/tests/admin.spec.ts) añade siete recorridos en cuatro anchos (320, 390, 768 y 1440 px). HTTP se comprobó contra la compilación local. En los otros recorridos se sirvió esa compilación en un origen HTTPS simulado con respuestas controladas. Se probaron esperas, doble activación, pérdida de respuestas, datos inválidos, 400, 401, 403, 429, 503, cierre incierto, permisos, ausencia de contenido privado durante la comprobación y lecturas tardías con eventos simulados. Estas pruebas no acreditan cookies reales.
+
+**Regresión frontend de 289/289** con 105/105 Vitest y 184/184 Playwright Chromium. Se conservaron las pruebas de T03-A, carta, navegación y documentos legales. El incremento fue de 28 pruebas respecto a T03-A, 48 durante T03 y 128 desde el inicio del Sprint 9. Las 787 xUnit de S8 son evidencia heredada. La suite acumulada suma 1.076 pruebas sin una nueva ejecución integral. No se repitió la regresión para este cierre documental.
+
+ESLint, TypeScript sin emisión, Vite y `git diff --check` satisfactorios. El CLS máximo redondeado fue de 0,000343 en la entrada administrativa inicial y de 0,0718 en los escenarios públicos medidos. Se conservó el límite aprobado de 0,1.
+
+### Revisión visual y Anti-Slop
+
+**Revisión Anti-Slop satisfactoria.** Se inspeccionaron capturas de acceso en tamaños de teléfono y escritorio, además de sesión activa e incertidumbre en tamaño de teléfono. Se aplicó [DESIGN](DESIGN.md#criterios) antes de construir la vista. La revisión se limita a la nueva página.
+
+**Controles obligatorios**
+
+- R-02. Mensajes en español sin rayas largas.
+- R-03. La cabecera admite salto de línea y el formulario cabe a 320 px.
+- R-17. Sin indicadores numéricos ficticios.
+- R-18. Sin testimonios.
+- R-23. Se reutiliza la marca tipográfica aprobada.
+- R-24. El enlace de marca llevó a la portada en la prueba de historial.
+- R-25. Tinta y acento sobre papel conservan los contrastes de S6, 15,71 y 5,33 a 1.
+- R-26. Envío, comprobación y cierre conectados al coordinador.
+- R-27. Se probaron espera, error y cuenta sin permisos.
+- R-28. Sin preguntas frecuentes.
+- R-32. Tab y Enter recorrieron la entrada y el cierre con foco visible.
+- R-33. Se modificaron directamente los componentes y la hoja de estilo.
+- R-34. Se conserva el tema claro único.
+- R-35. Playwright ejercitó los campos y acciones. El recorrido HTTPS incluyó la marca.
+- R-36. Los mensajes no identifican la causa del rechazo ni prometen una protección adicional.
+- R-37. Dirección visual de S6 y alcance funcional aprobados.
+- R-38. Identidad y permisos provienen de la sesión comprobada.
+- R-39. Etiquetas visibles, controles nativos de al menos 44 px, estados y foco. Se mantienen idioma, título, regiones y zoom.
+- R-40. Sin medios nuevos. Se midió la estabilidad durante la carga inicial.
+
+**Propósito de los recursos**
+
+- R-01. Fondo plano de papel.
+- R-04. Las acciones se identifican por texto, sin iconos.
+- R-06. Nunito local da continuidad a la carta pública.
+- R-07. Sin trama decorativa.
+- R-08. Sin flechas añadidas.
+- R-09. El encabezado identifica la sección sin insignias.
+- R-10. Sin transparencias superpuestas.
+- R-12. Los filetes separan la cabecera sin sombras.
+- R-13. Sin resplandores.
+- R-14. Lista de permisos en lectura vertical, sin tarjetas.
+- R-19. Sin animaciones que retrasen la retirada de información.
+- R-22. Sin ilustraciones.
+
+**Dirección y ritmo**
+
+- ENERGY 2, RHYTHM 2 y MOTION 1, según la lectura previa de S6.
+- La composición mantiene baja intensidad, ritmo regular y cambios inmediatos.
+- Una acción principal por estado interactivo.
+- El espacio separa cabecera, campos, acción y mensaje.
+- El rojo tomate identifica la acción y el foco.
+- La cursiva de Love y los filetes repiten el motivo público.
+- La referencia previa fue el sistema visual documentado, con controles adaptados al acceso.
+
+**Calidad y coherencia**
+
+- C-1. El ancho de 25 rem mantiene juntos los campos y mensajes.
+- C-2. Todas las acciones tienen destino comprobado.
+- C-3. La sesión solo muestra identificador, permisos y cierre.
+- C-4. Teclado y cuatro anchos probados en Chromium.
+- C-5. Los datos sintéticos están limitados a las pruebas.
+- R-05. Una columna para una tarea por vez.
+- R-11. Controles rectangulares con esquinas de 0,375 rem.
+- R-15. Las acciones nombran la operación de sesión.
+- R-16. Mensajes operativos sin publicidad.
+- R-20. Se conserva la relación tipográfica entre la marca y sus filetes.
+- R-21. Papel claro según S6.
+- R-29. Se reutilizan los colores existentes.
+- R-30. Composición derivada de la propia aplicación.
+- R-31. Cabecera común para orientación y una lista simple para distinguir permisos de acciones.
+
+### Inventario y limitaciones
+
+Se modificaron `Frontend/src/main.tsx` y `docs/SPRINT-09.md`. Se añadieron `Frontend/src/components/admin/AdminPage.tsx`, `Frontend/src/components/admin/LoginForm.tsx`, `Frontend/src/styles/admin.css` y `Frontend/tests/admin.spec.ts`. Sin eliminaciones. Se preservaron T03-A, backend, contratos, proxy, dependencias, `dev.ps1` y el stash `78ceefb`.
+
+**Limitaciones aceptadas.** La revocación remota se conoce al volver a comprobar la sesión. Tras perder una respuesta, la reconciliación no descarta por completo el procesamiento remoto tardío. La intención de cierre se conserva en el documento actual, sin garantía de persistencia entre documentos o pestañas. La restauración mediante back-forward cache se acreditó en Chrome. El resultado no se generaliza a otros navegadores.
+
+**Pendientes.** Falta validar en dispositivos físicos, lectores de pantalla, CI remota y producción. Actualizar el inventario de privacidad sigue siendo condición previa a la activación del editor. SEG-30 permanece abierto globalmente. T04 no iniciada.
