@@ -1,3 +1,4 @@
+import { serveMenu } from './menu-api'
 import { expect, test } from '@playwright/test'
 
 const documents = [
@@ -7,6 +8,7 @@ const documents = [
 ]
 
 test('los tres documentos se pueden abrir, recargar y abandonar con teclado', async ({ page }) => {
+  await serveMenu(page)
   await page.goto('/')
   for (const [slug, title] of documents) {
     const link = page.getByRole('contentinfo').getByRole('link', { name: title })

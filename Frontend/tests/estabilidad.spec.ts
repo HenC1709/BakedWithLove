@@ -1,17 +1,19 @@
+import { serveMenu } from './menu-api'
 import { expect, test } from '@playwright/test'
 import { installProbe, sessionMax } from './cls-observer'
 
 for (const section of ['carta', 'galeria']) {
   test(`CLS durante la carga de ${section} con imágenes retenidas`, async ({ page }, testInfo) => {
+    await serveMenu(page)
     await page.clock.setFixedTime(new Date('2026-12-15T17:00:00Z'))
     await page.addInitScript({ content: installProbe })
     let release!: () => void
     const held = new Promise<void>(resolve => { release = resolve })
     const intercepted = new Set<string>()
-    await page.route('**/*.webp', async route => {
+    await page.route(/\.webp$|\/api\/photos\/[^/]+\/thumbnail$/, async route => {
       intercepted.add(route.request().url())
       await held
-      await route.continue()
+      await route.fallback()
     })
     await page.goto('/#' + section, { waitUntil: 'domcontentloaded' })
     const frame = page.locator('#' + section + ' .photo-frame:has(img)').first()

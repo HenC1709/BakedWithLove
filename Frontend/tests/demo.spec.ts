@@ -1,3 +1,4 @@
+import { closed, midday, morning, serveMenu } from './menu-api'
 import { expect, test } from '@playwright/test'
 
 /** Recorrido continuo de S6 con fechas de ensayo en Bogotá, sin cambiar el reloj del equipo. */
@@ -10,6 +11,10 @@ test('demo de BakedWithLove desde Inicio hasta los borradores legales', async ({
     errors.push(url.origin)
     return route.abort()
   })
+  await serveMenu(page, morning, midday, {
+    ...midday, asOf: '2026-12-15T20:00:00Z',
+    service: { ...midday.service, activeSlot: 'afternoon', nextChangeAt: '2026-12-16T00:00:00Z' },
+  }, closed)
   const capture = async (name: string) => {
     await page.evaluate(() => document.fonts.ready)
     await page.screenshot({ path: info.outputPath(name + '.png'), animations: 'disabled' })
@@ -36,15 +41,17 @@ test('demo de BakedWithLove desde Inicio hasta los borradores legales', async ({
   await menu.getByRole('checkbox').check()
   await expect(menu.locator('.product')).toHaveCount(9)
   const cake = menu.getByRole('article').filter({ hasText: 'Cheesecake' })
-  await expect(cake).toContainText('Disponible · Muestra')
-  await expect(menu.getByText('Agotado · Muestra')).toBeVisible()
+  await expect(cake).toContainText('Disponible')
+  await expect(menu.getByText('Agotado')).toBeVisible()
   await expect(menu.getByText('Fotografía pendiente').first()).toBeVisible()
   await cake.locator('summary').click()
   await expect(cake.locator('details p')).toBeVisible()
   await cake.evaluate(el => el.scrollIntoView({ block: 'center' }))
   await expect(cake.locator('img')).toHaveCSS('opacity', '1')
   await capture('02-producto')
-  await page.clock.fastForward('07:30:00')
+  await page.clock.fastForward('03:30:00')
+  await expect(menu.getByRole('radio', { name: 'Tarde' })).toBeChecked()
+  await page.clock.fastForward('04:00:00')
   await expect(menu.getByRole('status')).toContainText('estamos cerrados')
   await expect(menu.getByRole('radio', { name: 'Toda la carta' })).toBeChecked()
   await expect(menu.locator('.product')).toHaveCount(13)

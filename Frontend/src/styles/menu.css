@@ -1,6 +1,11 @@
 .menu {
+  overflow-anchor: none;
   border-top: 1px solid var(--line);
   padding-block: clamp(2rem, 5vw, 4.5rem);
+}
+
+.menu[aria-busy="true"] {
+  min-block-size: 100svh;
 }
 
 .menu-heading {

@@ -1,3 +1,4 @@
+import { serveMenu } from './menu-api'
 import { expect, test } from '@playwright/test'
 
 const links = [
@@ -11,7 +12,9 @@ const links = [
 ]
 
 test.beforeEach(async ({ page }) => {
+  await serveMenu(page)
   await page.goto('/')
+  await expect(page.locator('#carta .product').first()).toBeVisible()
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1)
   await page.evaluate(() => document.fonts.ready)
 })

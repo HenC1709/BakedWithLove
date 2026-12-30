@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { PublicMenu } from '../../src/models/public-menu'
-import { menuCard, menuGroups, readPublicMenu } from '../../src/services/public-menu'
+import { loadMenuAtChange, menuCard, menuGroups, readPublicMenu } from '../../src/services/public-menu'
 
 const photoId = 'b7b66e94-29ef-4123-aacd-a2e8aaae78ea'
 const menu: PublicMenu = {
@@ -147,5 +147,65 @@ describe('Lectura de la carta pública', () => {
   ])('rechaza la respuesta completa ante una ficha incompatible %#', async patch => {
     respond({ ...menu, products: [{ ...menu.products[0], ...patch }, menu.products[1]] })
     await expect(readPublicMenu()).rejects.toThrow(TypeError)
+  })
+})
+
+describe('Actualización por cambio de servicio', () => {
+  afterEach(() => { vi.useRealTimers() })
+
+  it.each([
+    { sequence: 6, asOf: '2026-12-15T16:30:01Z' },
+    { asOf: '2026-12-15T16:29:55Z' },
+    { asOf: '2026-12-15T16:29:55.1234566Z' },
+    { asOf: '2026-12-15T16:30:00Z', revisionId: menu.products[0].id },
+  ])('descarta una respuesta anterior o incompatible %#', async patch => {
+    vi.useFakeTimers()
+    const request = respond({ ...menu, ...patch })
+    const accept = vi.fn()
+    const stop = loadMenuAtChange(menu, accept)
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(request).toHaveBeenCalledOnce()
+    expect(accept).not.toHaveBeenCalled()
+    stop()
+  })
+
+  it('admite una nueva publicación aunque el reloj retroceda', async () => {
+    vi.useFakeTimers()
+    const next = { ...menu, sequence: 8, revisionId: menu.products[0].id, asOf: '2026-12-15T16:29:54Z' }
+    respond(next)
+    const accept = vi.fn()
+    const stop = loadMenuAtChange(menu, accept)
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(accept).toHaveBeenCalledWith(next)
+    stop()
+  })
+
+  it('al desmontar cancela el cambio pendiente sin lanzar otra consulta', async () => {
+    vi.useFakeTimers()
+    const request = respond(menu)
+    const stop = loadMenuAtChange(menu, vi.fn())
+    stop()
+    await vi.advanceTimersByTimeAsync(60000)
+    expect(request).not.toHaveBeenCalled()
+  })
+
+  it.each([true, false])('ignora éxito o fallo tardío tras desmontar, éxito %s', async success => {
+    vi.useFakeTimers()
+    let resolve!: (value: Response) => void
+    let reject!: (error: Error) => void
+    const late = new Promise<Response>((ok, fail) => { resolve = ok; reject = fail })
+    const request = respond({ ...menu, sequence: 8 }).mockReturnValueOnce(late)
+    const accept = vi.fn()
+    const cancel = loadMenuAtChange(undefined, accept)
+    cancel()
+    expect(request.mock.calls[0][1]?.signal?.aborted).toBe(true)
+    const stop = loadMenuAtChange(undefined, accept)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(accept).toHaveBeenCalledWith({ ...menu, sequence: 8 })
+    if (success) resolve(Response.json(menu))
+    else reject(new Error('Transporte interrumpido'))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(accept).toHaveBeenCalledOnce()
+    stop()
   })
 })

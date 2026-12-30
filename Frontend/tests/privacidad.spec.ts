@@ -1,4 +1,7 @@
+import { serveMenu } from './menu-api'
 import { expect, test, type Page } from '@playwright/test'
+
+test.beforeEach(async ({ page }) => serveMenu(page))
 
 const demo = 'http://127.0.0.1:5186/'
 const key = 'bakedwithlove.consent.v1'
@@ -36,7 +39,7 @@ test('la compilación sin servicios omite el aviso, el almacenamiento y los terc
   const external: string[] = []
   await page.route('**/*', route => {
     const url = new URL(route.request().url())
-    if (url.origin === 'http://127.0.0.1:4173') return route.continue()
+    if (url.origin === 'http://127.0.0.1:4173') return route.fallback()
     external.push(url.href)
     return route.abort()
   })

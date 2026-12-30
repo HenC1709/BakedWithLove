@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { sharedProducts } from '../../src/data/shared-products'
+import { sharedProducts } from '../shared-products'
 import type { Product } from '../../src/models/product'
 import { getPublishedProducts, productsForSlot } from '../../src/services/menu-products'
 

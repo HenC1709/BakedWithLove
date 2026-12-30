@@ -1,4 +1,7 @@
+import { serveMenu } from './menu-api'
 import { expect, test } from '@playwright/test'
+
+test.beforeEach(async ({ page }) => serveMenu(page))
 
 test('las categorías disponibles filtran las fotos y Todas recupera el orden', async ({ page }) => {
   await page.goto('/#galeria')

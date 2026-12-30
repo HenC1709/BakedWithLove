@@ -1,13 +1,16 @@
+import { cakeUrl, latteUrl, serveMenu } from './menu-api'
 import { expect, test } from '@playwright/test'
+
+test.beforeEach(async ({ page }) => serveMenu(page))
 
 test('reserva la foto durante la carga y distingue ausencia y error', async ({ page }) => {
   let release!: () => void
   const pending = new Promise<void>(resolve => { release = resolve })
-  await page.route('**/*cheesecake*.webp', async route => {
+  await page.route(cakeUrl, async route => {
     await pending
-    await route.continue()
+    await route.fallback()
   })
-  await page.route('**/*latte*.webp', route => route.abort())
+  await page.route(latteUrl, route => route.abort())
   await page.goto('/#carta', { waitUntil: 'domcontentloaded' })
   await page.getByRole('radio', { name: 'Toda la carta' }).check()
   const cake = page.locator('.product').filter({ hasText: 'Cheesecake' })
@@ -34,17 +37,17 @@ test('reserva la foto durante la carga y distingue ausencia y error', async ({ p
   const latte = page.locator('.product').filter({ hasText: 'Latte' })
   await latte.scrollIntoViewIfNeeded()
   await expect(latte).toContainText('No se pudo cargar la foto')
-  await expect(latte).toContainText('Agotado · Muestra')
+  await expect(latte).toContainText('Agotado')
   await expect(latte.locator('img, .photo-skeleton')).toHaveCount(0)
 })
 
-test('la ficha de muestra distingue el precio, el detalle y las existencias', async ({ page }) => {
+test('la ficha publicada distingue el precio, el detalle y las existencias', async ({ page }) => {
   await page.goto('/#carta')
   await page.getByRole('radio', { name: 'Toda la carta' }).check()
   const cake = page.getByRole('article').filter({ hasText: 'Cheesecake' })
   await expect(cake).toContainText('$14.500')
   await expect(cake).toContainText('reducción de frutos rojos')
-  await expect(cake).toContainText('Disponible · Muestra')
+  await expect(cake).toContainText('Disponible')
   const summary = cake.locator('summary')
   await summary.press('Enter')
   await expect(cake.getByText(/mañana · mediodía · tarde/)).toBeVisible()
@@ -55,7 +58,7 @@ test('la ficha de muestra distingue el precio, el detalle y las existencias', as
   for (const name of ['Mañana', 'Mediodía', 'Tarde']) {
     await page.getByRole('radio', { name }).check()
     const latte = page.getByRole('article').filter({ hasText: 'Latte' })
-    await expect(latte).toContainText('Agotado · Muestra')
-    await expect(latte.locator('.price')).toHaveCount(0)
+    await expect(latte).toContainText('Agotado')
+    await expect(latte.locator('.price')).toContainText('$7.200')
   }
 })

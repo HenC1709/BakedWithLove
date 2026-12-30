@@ -8,7 +8,6 @@ export const productCategories = {
   drinks: 'Bebidas',
 } as const
 
-/** La selección preliminar solo incluye los datos confirmados por el restaurante. */
 export type ProductSelection = Readonly<{
   id: string
   name: string
@@ -29,7 +28,4 @@ export type Product = ProductSelection & Readonly<{
   vegan?: boolean
 }>
 
-/** La maqueta admite fichas incompletas sin convertirlas en productos publicados. */
-export type CardProduct = ProductSelection & Partial<Omit<Product, 'publication' | 'category'>> & {
-  sample?: boolean
-}
+export type CardProduct = Omit<Product, 'publication' | 'category'>

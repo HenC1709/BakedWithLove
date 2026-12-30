@@ -19,35 +19,3 @@ export function getActiveSlot(
   if (time < hours.afternoonStarts) return 'midday'
   return 'afternoon'
 }
-
-/** Notifica el estado inicial y sus cambios. La suscripción se cancela al desmontar la vista. */
-export function watchActiveSlot(
-  onChange: (slot: TimeSlot | null) => void,
-  exceptions: ScheduleExceptions = {},
-) {
-  let previous: TimeSlot | null | undefined
-  let timer: number
-
-  function refresh() {
-    window.clearTimeout(timer)
-    const now = new Date()
-    const slot = getActiveSlot(now, exceptions)
-    timer = window.setTimeout(refresh, 60_000 - now.getTime() % 60_000)
-    if (slot !== previous) {
-      previous = slot
-      onChange(slot)
-    }
-  }
-
-  function handleVisibility() {
-    if (document.hidden) window.clearTimeout(timer)
-    else refresh()
-  }
-
-  refresh()
-  document.addEventListener('visibilitychange', handleVisibility)
-  return () => {
-    window.clearTimeout(timer)
-    document.removeEventListener('visibilitychange', handleVisibility)
-  }
-}

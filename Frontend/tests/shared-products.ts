@@ -1,9 +1,9 @@
-import type { ProductSelection } from '../models/product'
+import type { ProductSelection } from '../src/models/product'
 
 const allDay = ['morning', 'midday', 'afternoon'] as const
 const morningAndAfternoon = ['morning', 'afternoon'] as const
 
-/** Los identificadores locales son provisionales hasta integrar el catálogo de la API. */
+/** Asignaciones de la prueba de regresión de S6. */
 export const sharedProducts: readonly ProductSelection[] = [
   { id: 'croissant', name: 'Croissant de mantequilla', slots: morningAndAfternoon },
   { id: 'cheesecake', name: 'Cheesecake de frutos rojos', slots: allDay },

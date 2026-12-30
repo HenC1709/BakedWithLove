@@ -16,7 +16,7 @@ type SelectorProps = {
   onReset: () => void
 }
 
-/** La marca de servicio sigue el reloj aunque el visitante esté consultando otra franja. */
+/** La marca de servicio sigue la API aunque el visitante esté consultando otra franja. */
 export function TimeSlotSelector({ active, selected, onSelect, automatic, onReset }: SelectorProps) {
   return (
     <>
