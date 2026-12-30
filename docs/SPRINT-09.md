@@ -12,7 +12,7 @@ Rama `feature/sprint-09-menu-integration`. Inicio en `3fda736` tras integrar el 
 
 ## S9-T01-A · Tipado, lectura y adaptación
 
-Subdivisión de T01 aprobada. Solo T01-A autorizada. Implementación local pendiente de aprobación técnica.
+El Tech Lead aprobó la subdivisión de T01 y la implementación técnica local de T01-A. T01-B queda pendiente de autorización.
 
 ### Archivos y alcance
 
@@ -23,6 +23,8 @@ Subdivisión de T01 aprobada. Solo T01-A autorizada. Implementación local pendi
 - [Pruebas](../Frontend/tests/unit/public-menu.test.ts) y este registro completan los seis archivos de T01-A.
 
 ### Evidencia local
+
+**187/187 pruebas frontend satisfactorias.** Pasaron 67 pruebas Vitest, incluidas 26 nuevas, y 120 de Playwright Chromium. Se acreditó la integración local por HTTP y HTTPS. Las 787 pruebas xUnit de S8 se mantienen como evidencia heredada y quedan fuera del total ejecutado en T01-A.
 
 | Comprobación | Resultado |
 |---|---|
@@ -36,6 +38,6 @@ Se usó [PublicMenuHost](../Backend.Tests/Catalog/PublicMenuHost.cs) de la compi
 
 ### Límites y continuidad
 
-- La validación de forma deja las reglas comerciales al servidor. La secuencia del servidor es Int64. Por encima de Number.MAX_SAFE_INTEGER la lectura falla para evitar ordenar instantáneas con pérdida de precisión.
+- La validación de forma deja las reglas comerciales al servidor. El servidor representa `sequence` como `Int64`. Si supera `Number.MAX_SAFE_INTEGER`, el lector rechaza la respuesta para evitar ordenar instantáneas con pérdida de precisión.
 - La interfaz sigue usando menuPreview. No se verificó la presentación de datos reales ni la descarga de fotografías. T01-B queda pendiente de autorización para integrar la selección y proteger el estado React de respuestas superadas. T02 completará la coordinación y los estados de consulta.
-- Las 787 pruebas xUnit son evidencia heredada. No se ejecutó una regresión integral del backend, CI remota ni validación de producción. Se mantienen los [riesgos y límites de S8](SPRINT-08.md#L829), incluido SEG-30 abierto globalmente.
+- No se ejecutó una regresión integral del backend, CI remota ni validación de producción. Se mantienen los [riesgos y límites de S8](SPRINT-08.md#L829), incluido SEG-30 abierto globalmente.
