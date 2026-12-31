@@ -333,23 +333,87 @@ El [ensayo de T06-F](../Backend.Tests/Data/SqliteBackupTests.cs) desactiva el ch
 
 ### Preparar la base de desarrollo
 
-Desde la raíz en PowerShell, restaurar las herramientas y comprobar el modelo sin aplicar la migración.
+En Windows, detener los servidores y abrir PowerShell 7 en la raíz del repositorio con la cuenta que ejecutará la API. Usar un volumen NTFS privado y local. Para una instalación nueva de Development, definir estas variables de proceso. Repetir solo este bloque de configuración en futuras terminales.
+
+```powershell
+$env:DOTNET_ENVIRONMENT = 'Development'
+$env:ASPNETCORE_ENVIRONMENT = 'Development'
+$env:DOTNET_GENERATE_ASPNET_CERTIFICATE = 'false'
+$root = Join-Path $env:LOCALAPPDATA 'BakedWithLove-Dev'
+$env:Storage__DatabasePath = Join-Path $root 'Database\bakedwithlove.db'
+$env:DataProtection__KeysPath = Join-Path $root 'DataProtection'
+$env:DataProtection__TrustPath = Join-Path $root 'Trust'
+```
+
+Solo con autorización de primera instalación, comprobar que el destino esté libre. Crear la raíz con acceso exclusivo para la cuenta actual y herencia hacia sus archivos y carpetas. Si ya existe cualquier parte de la instalación, detenerse y revisar su estado. En Windows dejar sin definir los certificados de Data Protection y usar DPAPI con la misma cuenta y perfil.
+
+```powershell
+$ErrorActionPreference = 'Stop'
+if (Test-Path -LiteralPath $root) { throw 'Ya existe el destino. Revisar la instalación.' }
+$sid = [Security.Principal.WindowsIdentity]::GetCurrent().User
+$acl = [Security.AccessControl.DirectorySecurity]::new()
+$acl.SetAccessRuleProtection($true, $false)
+$acl.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new(
+    $sid, 'FullControl', 'ContainerInherit,ObjectInherit', 'None', 'Allow'))
+[IO.FileSystemAclExtensions]::Create([IO.DirectoryInfo]::new($root), $acl)
+$folders = @(
+    (Split-Path $env:Storage__DatabasePath)
+    (Join-Path $env:DataProtection__KeysPath 'Development\Keys')
+    $env:DataProtection__TrustPath
+)
+New-Item -ItemType Directory -Path $folders | Out-Null
+```
+
+Restaurar las herramientas y los paquetes si faltan. Compilar y comprobar el modelo antes de crear la base. Aplicar explícitamente las cuatro migraciones vigentes hasta `AddCommercialOperations`. Detenerse en `AddAdministrativeIdentity` omite las sesiones y las operaciones comerciales. [StorageReadiness](../Backend/Data/StorageReadiness.cs) exige el historial exacto.
 
 ```powershell
 dotnet tool restore
+if ($LASTEXITCODE) { throw 'Falló la restauración de herramientas.' }
 dotnet restore Backend
-dotnet tool run dotnet-ef -- migrations has-pending-model-changes --project Backend
-```
-
-Solo cuando se autorice crear la base de desarrollo, usar una carpeta local con permisos de escritura para la cuenta de la API. La siguiente receta usa la ruta predeterminada de Windows. Verificar primero que el destino y la configuración sean los previstos. Si ya existe una base, detenerse y revisar su historial y respaldo.
-
-```powershell
-$folder = Join-Path $env:LOCALAPPDATA 'BakedWithLove'
-$database = Join-Path $folder 'bakedwithlove.db'
-if (Test-Path -LiteralPath $database) { throw 'Ya existe una base. Revisar antes de continuar.' }
-New-Item -ItemType Directory -Path $folder -Force -ErrorAction Stop | Out-Null
-$env:Storage__DatabasePath = $database
-dotnet tool run dotnet-ef -- database update AddAdministrativeIdentity --project Backend
+if ($LASTEXITCODE) { throw 'Falló la restauración del backend.' }
+dotnet build Backend --no-restore
+if ($LASTEXITCODE) { throw 'Falló la compilación.' }
+dotnet tool run dotnet-ef -- migrations has-pending-model-changes --project Backend --no-build
+if ($LASTEXITCODE) { throw 'Revisar el modelo antes de continuar.' }
+if (Test-Path -LiteralPath $env:Storage__DatabasePath) { throw 'Ya existe la base.' }
+dotnet tool run dotnet-ef -- database update 20261221011527_AddCommercialOperations --project Backend --no-build
+if ($LASTEXITCODE) { throw 'Revisar la migración antes de continuar.' }
 ```
 
 La aplicación no llama a EnsureCreated ni a Migrate. En bases existentes usar un destino de migración revisado para ese entorno. Volver a la versión cero elimina las tablas y su contenido. Reservar esa comprobación para las pruebas desechables de [T06-D](SPRINT-07.md). Una base detenida en T06 devuelve 503 en esta versión. Si contiene revisiones, la migración de Identity rechazará los autores sin conciliar. Consultar SEG-18 antes de planificar su actualización.
+
+### Entorno local de Development en Windows
+
+**Primera instalación (ENV-01).** Tras la [preparación de SQLite](#preparar-la-base-de-desarrollo), comprobar el historial de las cuatro migraciones, `PRAGMA integrity_check` y `PRAGMA foreign_key_check`. Con los servidores detenidos, conservar las variables anteriores y usar una consola privada independiente de PowerShell 7. Ejecutar la API compilada con `--provision-data-protection` y, una vez verificada la inicialización, con `--provision-admin` en otra invocación. Confirmar interactivamente `BakedWithLove.Development` e introducir los datos del administrador sintético únicamente en la consola. La [protección mediante DPAPI](#arq-04--claves-de-aspnet-core-data-protection) depende de la cuenta y el perfil de Windows. No repetir estas operaciones al reiniciar.
+
+**HTTPS (ENV-02).** Bajo `%LOCALAPPDATA%`, el directorio privado `BakedWithLove-Dev-TLS` contiene la autoridad pública local `ca.crt`, el certificado `localhost.crt` con SAN IP `127.0.0.1` y su clave `localhost.key`. Se mantienen separados del anillo y del inventario de Data Protection. Vite valida Kestrel con la autoridad local. La confianza del navegador se limita al perfil `BakedWithLove-Dev-Firefox`, sin cambiar el almacén de Windows. Ante una caducidad o cambio de huella, revisar ENV-02 antes de continuar. No aceptar excepciones del navegador.
+
+**Uso cotidiano.** Las dos utilidades de `%LOCALAPPDATA%\BakedWithLove-Dev\Tools` son locales y externas al repositorio. Un clon no las instala y ninguna constituye un procedimiento de despliegue productivo.
+
+1. En PowerShell 7.4 o posterior, iniciar el entorno desde cualquier carpeta.
+
+   ```powershell
+   & "$env:LOCALAPPDATA\BakedWithLove-Dev\Tools\Start-BakedWithLove.ps1"
+   ```
+
+   El lanzador comprueba rutas, permisos, marcadores de protección y material TLS, configura Development y las rutas aisladas para el proceso e invoca `dev.ps1 -TlsDirectory`. El script del repositorio comprueba dependencias y puertos y supervisa Kestrel (5444) y Vite (5443). Si los puertos están ocupados, comprobar si ya existe una ejecución.
+
+2. Cuando ambos servidores estén listos, abrir la carta desde otra consola con el perfil dedicado.
+
+   ```powershell
+   & "$env:LOCALAPPDATA\BakedWithLove-Dev\Tools\Start-BakedWithLove.ps1" -Abrir
+   ```
+
+   Si el perfil ya está abierto, visitar `https://127.0.0.1:5443/#carta` en esa ventana. Usar `https://127.0.0.1:5443/admin` en el mismo perfil para acceder al panel.
+
+3. Para detener ambos servidores, pulsar **Ctrl+C** en la consola de arranque.
+
+**Primera publicación sintética (ENV-03).** Solo para una instalación vacía autorizada o para recuperar la misma intención desde su registro privado, con los servidores en marcha, ejecutar en una consola interactiva independiente el siguiente comando. En el entorno aceptado la carta ya está publicada.
+
+```powershell
+& "$env:LOCALAPPDATA\BakedWithLove-Dev\Tools\Publish-SyntheticMenu.ps1"
+```
+
+La utilidad usa las API de Kestrel en `https://127.0.0.1:5444`, comprueba sesión, antiforgery y permisos `edit` y `publish`, y encadena diez altas con la versión confirmada de cada paso. Revisar la vista previa y escribir `PUBLICAR 10` solo para autorizar esa versión. Cancelar conserva el borrador. Comprobar el resultado del cierre de sesión.
+
+Ante una interrupción, conservar `Tools\ENV-03.json` y repetir el comando con el mismo autor. El registro guarda las solicitudes comerciales, sus identificadores y el estado de recuperación. Las credenciales, cookies y tokens permanecen en memoria. Se consulta primero el recibo pendiente. Un 404 exige reconciliar el estado antes de reutilizar el identificador y cuerpo originales. Ante un borrador ajeno o una publicación inesperada, detenerse y revisar sin descartar ni duplicar contenido.
